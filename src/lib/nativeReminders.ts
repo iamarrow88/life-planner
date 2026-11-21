@@ -5,7 +5,8 @@
 //   * привычка со временем (таблетки): в remind_at в дни окна активности, если сегодня ещё не отмечена; текст «Пора · 09:00»;
 //   * таймер: раз в 40 минут «Всё ещё занимаешься этим?», после 3 часов — «Возможно, ты забыла его выключить»;
 //   * итог недели: в воскресенье в 19:00, если итог этой недели не завершён.
-// Расписание пересобирается при каждом изменении данных: всё старое снимается и ставится заново на 14 дней вперёд.
+// Расписание пересобирается при каждом изменении данных и при сворачивании приложения: всё старое снимается
+// (в том числе то, что ставили в прошлый раз, и напоминания уже сделанного) и ставится заново на 14 дней вперёд.
 // Заодно из шторки убираются уведомления, которые больше не актуальны: задачу выполнили, перенесли или удалили, таймер остановили.
 import { LocalNotifications, type LocalNotificationSchema } from '@capacitor/local-notifications'
 import type { PostponeKind } from '../stores/app'
@@ -86,6 +87,17 @@ function collect(i: ReminderInput): LocalNotificationSchema[] {
   return out
 }
 
+/**
+ * id напоминаний, которые точно не должны прийти: у выполненных задач и у привычек, уже отмеченных сегодня.
+ * Их снимаем явно, даже если плагин уведомлений о них «забыл» (после перезапуска приложения или телефона).
+ */
+export function doneIds(i: ReminderInput): number[] {
+  const ids: number[] = []
+  for (const t of i.tasks) if (t.status === 'done' && t.remind_before_minutes != null) ids.push(idOf('task:' + t.id))
+  for (const h of i.habits) if (h.remind_at && i.habitIsDone(h)) ids.push(idOf(`habit:${h.id}:${i.today}`))
+  return ids
+}
+
 /** Напоминания, которые должны стоять сейчас (только в будущем) */
 export function plan(i: ReminderInput, now = Date.now()): LocalNotificationSchema[] {
   return collect(i).filter(n => +n.schedule!.at! > now)
@@ -99,6 +111,13 @@ export function staleDelivered(delivered: { id: number; body?: string }[], i: Re
   const actual = new Map(collect(i).filter(n => +n.schedule!.at! <= now).map(n => [n.id, n.body]))
   return delivered.filter(n => n.id >= RESERVED_IDS && (!actual.has(n.id) || (!!n.body && n.body !== actual.get(n.id)))).map(n => n.id)
 }
+
+/** id, поставленные прошлой пересборкой: снимаем и их — список плагина (getPending) бывает неполным */
+const SCHEDULED_KEY = 'kola-reminder-ids'
+function lastScheduled(): number[] {
+  try { const v = JSON.parse(localStorage.getItem(SCHEDULED_KEY) ?? '[]'); return Array.isArray(v) ? v.filter(n => Number.isInteger(n) && n >= RESERVED_IDS) : [] } catch { return [] }
+}
+function rememberScheduled(ids: number[]) { try { localStorage.setItem(SCHEDULED_KEY, JSON.stringify(ids)) } catch { /* не страшно */ } }
 
 let channelReady = false
 async function ensureChannel() {
@@ -117,14 +136,16 @@ export async function syncReminders(i: ReminderInput, dataFresh: boolean): Promi
   if (perm.display !== 'granted') return 0
   await ensureChannel()
   const pending = await LocalNotifications.getPending()
-  // снимаем только свои напоминания: тестовое уведомление, поставленное секунду назад, должно дойти
-  const ours = pending.notifications.filter(n => n.id >= RESERVED_IDS)
-  if (ours.length) await LocalNotifications.cancel({ notifications: ours.map(n => ({ id: n.id })) })
+  // снимаем только свои напоминания (тестовое уведомление, поставленное секунду назад, должно дойти):
+  // то, что видит плагин, то, что ставили в прошлый раз, и напоминания уже сделанного
+  const cancelIds = new Set([...pending.notifications.map(n => n.id).filter(id => id >= RESERVED_IDS), ...lastScheduled(), ...doneIds(i)])
+  if (cancelIds.size) await LocalNotifications.cancel({ notifications: [...cancelIds].map(id => ({ id })) })
   const list = plan(i)
   // Android держит не больше ~500 будущих будильников на приложение — берём ближайшие
   list.sort((a, b) => +a.schedule!.at! - +b.schedule!.at!)
   const top = list.slice(0, 400)
   if (top.length) await LocalNotifications.schedule({ notifications: top })
+  rememberScheduled(top.map(n => n.id))
   if (dataFresh) {
     const { notifications } = await LocalNotifications.getDeliveredNotifications()
     // время берём после запроса к шторке: всё, что в ней уже есть, сработало раньше этого момента

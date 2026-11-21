@@ -43,8 +43,15 @@ export async function initNative(app: ReturnType<typeof useApp>, router: Router)
 
   // Было ли приложение свёрнуто до нажатия на кнопку в уведомлении: если да, после действия сворачиваем его обратно
   let inBackground = false, lastActive = Date.now()
+  /** Пересобрать напоминания сразу (задаётся ниже, когда готова синхронизация) */
+  let flushReminders: () => Promise<unknown> = async () => {}
   App.addListener('appStateChange', ({ isActive }) => {
-    if (isActive) { inBackground = false; lastActive = Date.now() } else inBackground = true
+    if (isActive) { inBackground = false; lastActive = Date.now() } else {
+      inBackground = true
+      // уходим в фон: отложенная пересборка в свёрнутом приложении может не выполниться — делаем её сейчас,
+      // иначе напоминание о только что выполненной задаче или привычке так и останется стоять
+      void flushReminders()
+    }
   })
   /** Дождаться конца запуска и фоновых загрузок: их устаревший ответ затёр бы только что сделанное */
   const whenIdle = () => new Promise<void>(resolve => {
@@ -122,15 +129,18 @@ export async function initNative(app: ReturnType<typeof useApp>, router: Router)
     } finally { app.holdReloads = false }
   })
 
-  // напоминания пересобираются при любом изменении данных (с небольшой паузой, чтобы не дёргать систему на каждую букву)
+  // напоминания пересобираются при любом изменении данных (с короткой паузой, чтобы серия изменений дала одну пересборку)
   let timer: ReturnType<typeof setTimeout> | undefined
   const sync = () => reminders.syncReminders({
     today: app.today, tasks: app.data.tasks, habits: app.data.habits, running: app.running, runningTitle: app.runningTitle,
     habitActiveOn: app.habitActiveOn, habitIsDone: app.habitIsDone, reviewDone: !!app.reviewFor(weekStart(app.today))?.completed_at,
     // при запуске данные могут быть ещё пустыми или из кэша: по ним уведомления из шторки не убираем, дождёмся загрузки
   }, !!app.user && app.ready && !app.loading && !app.syncing && !app.error).catch(e => { console.warn('reminders', e); return 0 })
-  const resync = () => { clearTimeout(timer); timer = setTimeout(() => void sync(), 800) }
-  const resyncNow = async () => { clearTimeout(timer); await sync() }
+  let dirty = false
+  const resync = () => { dirty = true; clearTimeout(timer); timer = setTimeout(() => { dirty = false; void sync() }, 250) }
+  const resyncNow = async () => { dirty = false; clearTimeout(timer); await sync() }
+  // при сворачивании — только если есть несохранённая в расписании правка
+  flushReminders = () => (dirty ? resyncNow() : Promise.resolve())
   resyncFn = resync
   watch(() => [app.data, app.today], resync, { deep: true, immediate: true })
   // вернулись в приложение: данные могли измениться на другом устройстве
