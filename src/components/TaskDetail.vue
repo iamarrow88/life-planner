@@ -358,6 +358,7 @@ async function removeRepeating(all: boolean) {
           <Icon :name="isRunning ? 'stop' : 'play'" :size="12" /> {{ isRunning ? 'Стоп' : 'Таймер' }}
         </button>
         <button type="button" class="chip py-1" @click="app.openEditor({ task_id: task.id }, task.title)"><Icon name="timer" :size="13" /> Время</button>
+        <a v-if="task.obsidian_link?.startsWith('obsidian://')" :href="task.obsidian_link" class="chip py-1" title="Открыть заметку, из которой создана задача" data-test="open-obsidian"><Icon name="note" :size="13" /> Заметка в Obsidian</a>
         <button v-if="task.status !== 'done' && task.due_date" type="button" class="chip py-1" data-test="card-postpone" @click="postponeFromCard"><Icon name="postpone" :size="13" /> Перенести</button>
         <span v-if="spent > 0" data-test="task-spent">потрачено {{ fmtSec(spent) }}</span>
       </div>

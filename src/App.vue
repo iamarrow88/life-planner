@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import { useApp } from './stores/app'
 import NavIcon from './components/NavIcon.vue'
@@ -22,6 +22,13 @@ const logo = import.meta.env.BASE_URL + 'icon.svg'
 const app = useApp()
 const route = useRoute()
 const router = useRouter()
+/** Ссылка вида …/today?task=<id> (например, из Obsidian) открывает карточку задачи; параметр из адреса убираем */
+watch([() => route.query.task, () => app.ready, () => app.user], ([id]) => {
+  if (typeof id !== 'string' || !id || !app.ready || !app.user) return
+  app.openTask(id)
+  const { task: _drop, ...rest } = route.query
+  void router.replace({ query: rest })
+}, { immediate: true })
 // приложение для телефона: системные напоминания, кнопка «Назад», статус-бар
 void initNative(app, router)
 // сайт: убирать из шторки push-уведомления о том, что уже сделано

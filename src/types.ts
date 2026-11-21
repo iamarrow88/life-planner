@@ -65,6 +65,7 @@ export interface Task {
   updated_at?: string                     // когда задачу последний раз меняли (для «залежавшихся» отложенных)
   /** Связь с событием Google Календаря (только для чтения) */
   google_event_id?: string | null
+  obsidian_link?: string | null          // obsidian://… — заметка, из которой задачу создал плагин Obsidian (planner_obsidian.sql)
 }
 export type RecurrenceFreq = 'day' | 'week' | 'month' | 'year'
 export type RecurrenceMode = 'schedule' | 'after_completion'

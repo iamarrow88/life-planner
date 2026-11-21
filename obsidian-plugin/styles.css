@@ -1,0 +1,28 @@
+/* KolaApp в Obsidian: цвета берём из темы Obsidian, чтобы блок выглядел своим и в светлой, и в тёмной теме */
+.kola-block {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l, 12px);
+  padding: 8px 12px 10px;
+  background: var(--background-secondary);
+}
+.kola-block-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.kola-block-title { flex: 1; font-size: var(--font-ui-small); font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; }
+.kola-block-empty, .kola-block-hint { color: var(--text-muted); font-size: var(--font-ui-small); padding: 4px 0; }
+.kola-block-hint { color: var(--text-warning); }
+.kola-tasks { list-style: none; margin: 0; padding: 0; }
+.kola-task { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--background-modifier-border); }
+.kola-task:first-child { border-top: 0; }
+.kola-task .task-list-item-checkbox { margin: 0; flex-shrink: 0; }
+.kola-task-body { flex: 1; min-width: 0; }
+.kola-task-title { display: block; overflow-wrap: anywhere; }
+.kola-task.is-done .kola-task-title { color: var(--text-muted); text-decoration: line-through; }
+.kola-task-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: var(--font-ui-smaller); color: var(--text-muted); }
+.kola-sphere { display: inline-flex; align-items: center; gap: 4px; }
+.kola-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+.kola-fact { color: var(--color-green); font-weight: 600; }
+.kola-overdue { color: var(--color-orange); }
+.kola-timer-btn { flex-shrink: 0; border-radius: 50%; }
+.kola-timer-btn.is-running { color: var(--interactive-accent); background: var(--background-modifier-hover); }
+.kola-status { display: inline-flex; align-items: center; gap: 2px; }
+.kola-status-dot { display: inline-flex; color: var(--interactive-accent); }
+.kola-status-dot svg { width: 14px; height: 14px; }

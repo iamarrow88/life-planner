@@ -55,13 +55,14 @@ const REC_BASE_COLS = 'id,title,note,sphere_id,project_id,start_time,estimate_mi
 // Необязательные колонки задач и повторов: их добавляют отдельные SQL-патчи (planner_tags.sql, planner_budget.sql, planner_task_order.sql, planner_subtasks.sql).
 // Пока патч не выполнен, колонку не читаем и не пишем — приложение работает без неё
 // google_event_id — только чтобы знать, связана ли задача с Google Календарём (есть, если выполнен planner_google.sql)
-const optional = { tags: true, budget: true, position: true, subtasks: true, postpones: true, priority: true, complexity: true, checklist_sync: true, google_event_id: true }
+// obsidian_link — ссылка на заметку, из которой задачу создал плагин Obsidian (planner_obsidian.sql); приложение её только читает
+const optional = { tags: true, budget: true, position: true, subtasks: true, postpones: true, priority: true, complexity: true, checklist_sync: true, google_event_id: true, obsidian_link: true }
 type Opt = keyof typeof optional
 const OPTS = Object.keys(optional) as Opt[]
 /** Настройка подзадач есть только у повторов. Имя не должно содержать другие ключи: отсутствующую колонку ищем по тексту ошибки */
 const TASK_OPTS = OPTS.filter(k => k !== 'checklist_sync')
 /** Поля, которые приложение только читает: в запись не попадают никогда */
-const READ_ONLY: Opt[] = ['google_event_id']
+const READ_ONLY: Opt[] = ['google_event_id', 'obsidian_link']
 /** position есть только у задач */
 const REC_OPTS: Opt[] = ['tags', 'budget', 'subtasks', 'complexity', 'checklist_sync']
 const optCols = (keys: Opt[]) => keys.filter(k => optional[k]).map(k => ',' + k).join('')

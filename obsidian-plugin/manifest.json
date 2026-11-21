@@ -1,0 +1,9 @@
+{
+  "id": "kolaapp",
+  "name": "KolaApp",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Дневник KolaApp в ежедневных заметках, сводка дня, задачи из заметок, живые списки задач и таймер.",
+  "author": "KolaApp",
+  "isDesktopOnly": false
+}
