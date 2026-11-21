@@ -108,3 +108,7 @@ npx supabase functions deploy google-sync --no-verify-jwt --use-api --project-re
 | Вручную работает, сама не синхронизируется | проверь расписание (шаг 5): `select * from cron.job_run_details order by start_time desc limit 5;` |
 
 Журнал функции: Supabase → **Edge Functions → google-sync → Logs**.
+
+## Календарь в Obsidian
+
+Плагин KolaApp для Obsidian показывает события выбранных календарей (только просмотр) через ту же функцию `google-sync` — действие `events`. После обновления кода функцию нужно загрузить заново: `supabase functions deploy google-sync`. Новых секретов и доступов в Google не нужно.

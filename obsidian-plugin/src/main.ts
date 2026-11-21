@@ -11,6 +11,9 @@ import { lineToTitle } from './format'
 import { DEFAULTS, KolaSettingTab, type KolaSettings } from './settings'
 import { Sync } from './sync'
 import { TimerStatus, buildMenu, pickTaskForTimer } from './timer'
+import { KolaCalendar } from './calendar'
+import { parseCalendarBlock } from './calendarModel'
+import { CALENDAR_VIEW, CalendarItemView } from './calendarView'
 import { parseTags } from '../../src/lib/tags'
 
 export default class KolaPlugin extends Plugin {
@@ -37,9 +40,12 @@ export default class KolaPlugin extends Plugin {
     this.connect()
     this.addSettingTab(new KolaSettingTab(this.app, this))
     this.registerMarkdownCodeBlockProcessor('kola', (source, el, ctx) => ctx.addChild(new KolaBlock(el, source, this)))
+    this.registerMarkdownCodeBlockProcessor('kola-calendar', (source, el, ctx) => ctx.addChild(new KolaCalendar(el, this, parseCalendarBlock(source))))
+    this.registerView(CALENDAR_VIEW, leaf => new CalendarItemView(leaf, this))
     this.timer = new TimerStatus(this)
     this.addRibbonIcon('list-checks', 'KolaApp', e => this.openMenu(e))
 
+    this.addCommand({ id: 'open-calendar', name: 'Открыть календарь', callback: () => void this.openCalendar() })
     this.addCommand({ id: 'sync', name: 'Синхронизировать дневник и сводку дня', callback: () => void this.syncNow(true) })
     this.addCommand({ id: 'task-from-line', name: 'Задача из строки → во «Входящие»', editorCallback: (editor, ctx) => void this.taskFromLine(editor, ctx) })
     this.addCommand({ id: 'timer-start', name: 'Запустить таймер…', callback: () => void pickTaskForTimer(this) })
@@ -77,6 +83,14 @@ export default class KolaPlugin extends Plugin {
       removeItem: k => { delete s.auth[k]; void this.saveSettings() },
     }) : null
     this.notifyChanged()
+  }
+
+  /** Вкладка «Календарь»: уже открытая — показать, иначе открыть новую */
+  async openCalendar() {
+    const ws = this.app.workspace
+    const leaf = ws.getLeavesOfType(CALENDAR_VIEW)[0] ?? ws.getLeaf('tab')
+    await leaf.setViewState({ type: CALENDAR_VIEW, active: true })
+    await ws.revealLeaf(leaf)
   }
 
   openMenu(e: MouseEvent) { const menu = new Menu(); buildMenu(this, menu); menu.showAtMouseEvent(e) }

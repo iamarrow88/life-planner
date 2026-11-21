@@ -74,6 +74,7 @@ export function buildMenu(plugin: KolaPlugin, menu: Menu) {
       try { await plugin.api!.stopTimer(); new Notice('Таймер остановлен'); plugin.notifyChanged() } catch (e) { new Notice('KolaApp: ' + (e as Error).message) }
     }))
   } else menu.addItem(i => i.setTitle('Запустить таймер…').setIcon('play').onClick(() => void pickTaskForTimer(plugin)))
+  menu.addItem(i => i.setTitle('Календарь').setIcon('calendar-days').onClick(() => void plugin.openCalendar()))
   menu.addItem(i => i.setTitle('Синхронизировать дневник и сводку').setIcon('refresh-cw').onClick(() => void plugin.syncNow(true)))
   const app = plugin.appUrl()
   if (app) menu.addItem(i => i.setTitle('Открыть KolaApp').setIcon('external-link').onClick(() => window.open(app)))

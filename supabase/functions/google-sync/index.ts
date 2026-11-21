@@ -1,5 +1,6 @@
 // Supabase Edge Function: синхронизация с Google Календарём.
 // Вызывается (1) из приложения (с токеном пользователя): status / connect / disconnect / settings / sync,
+//            а также events — события за период для просмотра (календарь в плагине Obsidian),
 //            (2) по расписанию pg_cron раз в 5 минут (заголовок x-cron-secret) — синхронизирует всех подключённых.
 // Секреты: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, CRON_SECRET (+ SUPABASE_URL и ключ базы подставляет сам Supabase).
 import { createClient } from 'jsr:@supabase/supabase-js@2'
@@ -7,6 +8,7 @@ import { resolveAdminKey } from './admin.ts'
 import { calendarApi, exchangeCode, GoogleAuthError, refreshAccessToken, revokeToken } from './google.ts'
 import { supabaseStore } from './store.ts'
 import { syncUser, type CalendarInfo, type SyncReport } from './sync.ts'
+import { checkRange, MAX_CALENDARS, toViewEvent, type ViewEvent } from './view.ts'
 
 const env = (k: string) => Deno.env.get(k) ?? ''
 const CORS = {
@@ -171,6 +173,32 @@ Deno.serve(async (req: Request) => {
     if (action === 'sync') {
       const rep = await syncOne(conn)
       return json({ ...statusOf(await getConn(userId)), report: rep })
+    }
+
+    // ----- события за период из выбранных календарей: только просмотр (календарь в плагине Obsidian) -----
+    if (action === 'events') {
+      const timeMin = String(body.time_min ?? ''), timeMax = String(body.time_max ?? '')
+      const bad = checkRange(timeMin, timeMax)
+      if (bad) return json({ error: bad }, 400)
+      const known = new Map((conn.calendars ?? []).map(c => [c.id, c]))
+      let ids = Array.isArray(body.calendar_ids) ? [...new Set(body.calendar_ids.map(String))] : [primaryOf(conn)]
+      if (known.size) ids = ids.filter(id => known.has(id))
+      ids = ids.slice(0, MAX_CALENDARS)
+      let access: string
+      try { access = await refreshAccessToken({ clientId, clientSecret, refreshToken: conn.refresh_token }) }
+      catch (e) {
+        if (e instanceof GoogleAuthError) return json({ error: 'Доступ к Google отозван или истёк. В KolaApp отключи и подключи Google заново.' }, 401)
+        throw e
+      }
+      const g = calendarApi(access)
+      const events: ViewEvent[] = [], errors: { calendar_id: string; error: string }[] = []
+      await Promise.all(ids.map(async id => {
+        try {
+          for (const e of await g.listEvents({ calendarId: id, timeMin, timeMax })) { const v = toViewEvent(e, id); if (v) events.push(v) }
+        } catch (e) { errors.push({ calendar_id: id, error: (e as Error).message }) }
+      }))
+      events.sort((a, b) => a.start.localeCompare(b.start))
+      return json({ events, errors })
     }
     return json({ error: 'Неизвестное действие: ' + action }, 400)
   } catch (e) {

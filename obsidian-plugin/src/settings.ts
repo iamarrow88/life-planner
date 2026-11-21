@@ -3,6 +3,7 @@ import { App, Notice, PluginSettingTab, Setting } from 'obsidian'
 import type KolaPlugin from './main'
 import type { DiaryState } from './reconcile'
 import { dailyConfig } from './daily'
+import type { CalMode } from './calendarModel'
 
 export interface KolaSettings {
   url: string
@@ -20,11 +21,16 @@ export interface KolaSettings {
   fullSyncDone: boolean
   /** За какой день уже записан итоговый вариант сводки */
   summaryFinalFor: string
+  /** Календарь: выбранные календари Google (null — основной), вид и показ задач KolaApp */
+  calendarIds: string[] | null
+  calendarMode: CalMode
+  calendarShowTasks: boolean
 }
 
 export const DEFAULTS: KolaSettings = {
   url: '', key: '', appUrl: '', diary: true, summary: true, diaryHeading: 'Дневник', summaryHeading: 'День в KolaApp',
   auth: {}, lastSynced: {}, fullSyncDone: false, summaryFinalFor: '',
+  calendarIds: null, calendarMode: 'month', calendarShowTasks: true,
 }
 
 export class KolaSettingTab extends PluginSettingTab {
@@ -71,6 +77,11 @@ export class KolaSettingTab extends PluginSettingTab {
     new Setting(el).setName('Сводка дня').setDesc('Что сделано, время по сферам и привычки — в отдельном разделе заметки дня. Обновляется сама, раздел перезаписывается.')
       .addToggle(t => t.setValue(p.settings.summary).onChange(async v => { p.settings.summary = v; await p.saveSettings() }))
     new Setting(el).setName('Заголовок раздела сводки').addText(t => t.setValue(p.settings.summaryHeading).onChange(async v => { p.settings.summaryHeading = v.trim() || DEFAULTS.summaryHeading; await p.saveSettings() }))
+    new Setting(el).setName('Календарь').setHeading()
+    el.createEl('p', { cls: 'setting-item-description', text: 'События Google Календаря — из того же подключения, что в KolaApp (⚙ Настройки → Google Календарь). Какие календари показывать, выбирается значком над календарём. Вкладка открывается командой «Открыть календарь» или из меню KolaApp; в заметку календарь вставляется блоком kola-calendar.' })
+    new Setting(el).setName('Задачи KolaApp в календаре').setDesc('Показывать задачи с датой рядом с событиями')
+      .addToggle(t => t.setValue(p.settings.calendarShowTasks).onChange(async v => { p.settings.calendarShowTasks = v; await p.saveSettings(); p.notifyChanged() }))
+    new Setting(el).setName('Синхронизация').setHeading()
     new Setting(el).setName('Синхронизировать сейчас').setDesc('Обычно это происходит само: при открытии Obsidian, раз в 5 минут и после правки заметки дня.')
       .addButton(b => b.setButtonText('Синхронизировать').onClick(() => void p.syncNow(true)))
   }

@@ -3,6 +3,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { dayBounds, type DaySummary, type KolaQuery } from './format'
 import type { DiaryState } from './reconcile'
+import type { CalEvent } from './calendarModel'
 
 export interface Sphere { id: string; name: string; color: string }
 export interface Project { id: string; name: string; sphere_id: string }
@@ -14,6 +15,8 @@ export interface KTask {
 }
 export interface Running { id: string; started_at: string; title: string; task_id: string | null; habit_id: string | null; sphere_id: string | null }
 export interface JournalRow extends DiaryState { day: string; updated_at: string }
+export interface GoogleCalendar { id: string; summary: string; primary: boolean; writable: boolean; color?: string | null }
+export interface GoogleStatus { configured: boolean; connected: boolean; email: string | null; calendars: GoogleCalendar[]; can_list_calendars: boolean; last_error: string | null }
 
 /** Хранилище сессии входа: плагин держит его в своих настройках */
 export interface SessionStore { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void }
@@ -167,6 +170,31 @@ export class KolaApi {
   }
   async saveJournal(day: string, s: DiaryState) {
     ok(await this.sb.from('journal_entries').upsert({ day, text: s.text.trim() ? s.text : null, mood: s.mood, favorite: s.favorite }, { onConflict: 'user_id,day' }))
+  }
+
+  // ---------- Google Календарь (через функцию google-sync приложения: второй раз входить в Google не нужно) ----------
+  private google: { at: number; status: GoogleStatus } | null = null
+
+  private async googleCall<T>(body: Record<string, unknown>): Promise<T> {
+    const r = await this.sb.functions.invoke('google-sync', { body })
+    if (r.error) {
+      let msg = r.error.message
+      try { const j = await (r.error as { context?: Response }).context?.json(); if (j?.error) msg = String(j.error) } catch { /* ответ не JSON — оставляем общий текст */ }
+      if (/Неизвестное действие: events/.test(msg)) msg = 'Функцию google-sync нужно обновить в Supabase (supabase functions deploy google-sync)'
+      throw new Error(msg)
+    }
+    return r.data as T
+  }
+  /** Подключён ли Google и какие у аккаунта календари (кешируем на 5 минут) */
+  async googleStatus(force = false): Promise<GoogleStatus> {
+    if (!force && this.google && Date.now() - this.google.at < 5 * 60_000) return this.google.status
+    const status = await this.googleCall<GoogleStatus>({ action: 'status' })
+    this.google = { at: Date.now(), status }
+    return status
+  }
+  /** События выбранных календарей за период (не больше 62 дней) */
+  async googleEvents(timeMin: string, timeMax: string, calendarIds: string[]): Promise<{ events: CalEvent[]; errors: { calendar_id: string; error: string }[] }> {
+    return this.googleCall({ action: 'events', time_min: timeMin, time_max: timeMax, calendar_ids: calendarIds })
   }
 
   // ---------- сводка дня ----------

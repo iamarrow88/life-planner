@@ -26,3 +26,69 @@
 .kola-status { display: inline-flex; align-items: center; gap: 2px; }
 .kola-status-dot { display: inline-flex; color: var(--interactive-accent); }
 .kola-status-dot svg { width: 14px; height: 14px; }
+
+/* ---------- Календарь (вкладка и блок kola-calendar) ---------- */
+/* узкий режим зависит от ширины самого календаря: в карточке Apex или боковой панели он узкий и на большом экране */
+.kola-cal { --kola-cal-gap: 4px; font-size: var(--font-ui-small); container-type: inline-size; }
+.kola-cal-view { padding: var(--size-4-3, 12px); }
+.markdown-rendered .kola-cal, .markdown-preview-view .kola-cal { border: 1px solid var(--background-modifier-border); border-radius: var(--radius-l, 12px); padding: 8px 10px 10px; background: var(--background-secondary); }
+.kola-cal-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 8px; }
+.kola-cal-nav { display: flex; align-items: center; gap: 2px; }
+.kola-cal-today { font-size: var(--font-ui-smaller); padding: 2px 10px; height: auto; }
+.kola-cal-title { flex: 1; font-weight: 600; font-size: var(--font-ui-medium); white-space: nowrap; }
+.kola-cal-tools { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.kola-cal-modes { display: inline-flex; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m, 8px); padding: 2px; background: var(--background-primary); }
+.kola-cal-modes button { background: none; box-shadow: none; border: 0; height: auto; padding: 2px 10px; font-size: var(--font-ui-smaller); color: var(--text-muted); border-radius: calc(var(--radius-m, 8px) - 2px); }
+.kola-cal-modes button.is-active { background: var(--background-modifier-hover); color: var(--text-normal); font-weight: 600; }
+.kola-cal-empty { color: var(--text-muted); padding: 12px 4px; }
+
+/* событие: точка цвета календаря перед временем (как в Google); на целый день — заливка цветом календаря, полупрозрачная */
+.kola-cal-item { display: flex; align-items: baseline; gap: 5px; min-width: 0; padding: 1px 6px; margin-top: 2px; border-radius: 6px; line-height: 1.35; background: var(--background-primary); }
+.kola-cal-item:not(.is-task)::before { content: ''; width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; align-self: center; background: var(--kola-cal-color, var(--interactive-accent)); }
+.kola-cal-item.is-allday { background: color-mix(in srgb, var(--kola-cal-color) 18%, var(--background-primary)); }
+.kola-cal-item.is-task { color: var(--text-muted); }
+.kola-cal-item.is-task.is-done .kola-cal-text { text-decoration: line-through; }
+.kola-cal-item.is-link { cursor: pointer; }
+.kola-cal-item.is-link:hover { background: var(--background-modifier-hover); }
+.kola-cal-time { color: var(--text-muted); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.kola-cal-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.kola-cal-task-icon { display: inline-flex; align-self: center; }
+.kola-cal-task-icon svg { width: 11px; height: 11px; }
+.kola-cal-none { color: var(--text-faint); padding: 2px 6px; }
+
+/* месяц */
+.kola-cal-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--kola-cal-gap); }
+.kola-cal-wd { text-align: center; color: var(--text-faint); font-size: var(--font-ui-smaller); text-transform: uppercase; }
+.kola-cal-cell { min-height: 84px; min-width: 0; padding: 3px; border-radius: 8px; background: var(--background-primary); border: 1px solid var(--background-modifier-border); font-size: var(--font-ui-smaller); }
+.kola-cal-cell.is-other { opacity: .45; }
+.kola-cal-cell.is-today { border-color: var(--interactive-accent); }
+.kola-cal-num { all: unset; cursor: pointer; display: inline-block; min-width: 1.6em; text-align: center; border-radius: 999px; font-weight: 600; color: var(--text-muted); }
+.kola-cal-cell.is-today .kola-cal-num { background: var(--interactive-accent); color: var(--text-on-accent); }
+.kola-cal-num:hover { color: var(--text-normal); }
+.kola-cal-month .kola-cal-item { padding: 0 3px; gap: 3px; }
+.kola-cal-month .kola-cal-item::before { width: 6px; height: 6px; }
+.kola-cal-more { all: unset; cursor: pointer; display: block; color: var(--text-muted); padding: 0 4px; }
+.kola-cal-more:hover { color: var(--text-accent); }
+
+/* неделя: 7 колонок, на узком экране — дни друг под другом */
+.kola-cal-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--kola-cal-gap); }
+.kola-cal-col { min-width: 0; padding: 4px; border-radius: 8px; background: var(--background-primary); border: 1px solid var(--background-modifier-border); }
+.kola-cal-col.is-today { border-color: var(--interactive-accent); }
+.kola-cal-colhead { font-weight: 600; color: var(--text-muted); margin-bottom: 2px; }
+.kola-cal-col.is-today .kola-cal-colhead { color: var(--text-accent); }
+
+/* список на 14 дней */
+.kola-cal-day { padding: 6px 0; border-top: 1px solid var(--background-modifier-border); }
+.kola-cal-day:first-child { border-top: 0; }
+.kola-cal-dayhead { font-weight: 600; margin-bottom: 2px; }
+.kola-cal-day.is-today .kola-cal-dayhead { color: var(--text-accent); }
+.kola-cal-list .kola-cal-item { padding: 3px 8px; }
+
+@container (max-width: 560px) {
+  .kola-cal-week { grid-template-columns: 1fr; }
+  .kola-cal-cell { min-height: 56px; }
+  .kola-cal-month .kola-cal-text { display: none; }
+  .kola-cal-month .kola-cal-item { height: 5px; padding: 0; margin-top: 2px; background: var(--kola-cal-color, var(--text-faint)); }
+  .kola-cal-month .kola-cal-item::before { display: none; }
+  .kola-cal-month .kola-cal-time, .kola-cal-month .kola-cal-task-icon { display: none; }
+}

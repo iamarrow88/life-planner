@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit && node esbuild.config.mjs",
-    "test": "node --test test/logic.test.ts",
+    "test": "node --test test/logic.test.ts test/calendar.test.ts",
     "install-to": "node install.mjs"
   },
   "dependencies": {
