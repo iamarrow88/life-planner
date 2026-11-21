@@ -111,4 +111,4 @@ npx supabase functions deploy google-sync --no-verify-jwt --use-api --project-re
 
 ## Календарь в Obsidian
 
-Плагин KolaApp для Obsidian показывает события выбранных календарей (только просмотр) через ту же функцию `google-sync` — действие `events`. После обновления кода функцию нужно загрузить заново: `supabase functions deploy google-sync`. Новых секретов и доступов в Google не нужно.
+Плагин KolaApp для Obsidian показывает события выбранных календарей (только просмотр) через ту же функцию `google-sync` — действие `events`. После обновления кода функцию нужно загрузить заново той же командой, что в шаге выше: `npx supabase functions deploy google-sync --no-verify-jwt --use-api --project-ref REF` (с `--no-verify-jwt`). Новых секретов и доступов в Google не нужно.

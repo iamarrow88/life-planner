@@ -62,8 +62,10 @@
 Чтобы календарь заработал, в Supabase нужно обновить функцию `google-sync` (в ней появился запрос событий для просмотра):
 
 ```bash
-supabase functions deploy google-sync
+npx supabase functions deploy google-sync --no-verify-jwt --use-api --project-ref REF
 ```
+
+(REF — код проекта из адреса Supabase. Флаг `--no-verify-jwt` обязателен: функция сама проверяет вход, а синхронизация по расписанию обращается к ней по секретному заголовку.)
 
 И Google Календарь должен быть подключён в самом KolaApp (⚙ Настройки → Google Календарь).
 
