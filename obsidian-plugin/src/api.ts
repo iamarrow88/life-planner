@@ -15,6 +15,9 @@ export interface KTask {
 }
 export interface Running { id: string; started_at: string; title: string; task_id: string | null; habit_id: string | null; sphere_id: string | null }
 export interface JournalRow extends DiaryState { day: string; updated_at: string }
+/** Желание KolaApp (вкладка «Желания»): название, заметка, ссылка, цена в BYN, категория, «Исполнилось» */
+export interface WishFields { title: string; note: string; link: string; price: number | null; category: string | null; fulfilled: boolean }
+export interface WishRow extends WishFields { id: string }
 export interface GoogleCalendar { id: string; summary: string; primary: boolean; writable: boolean; color?: string | null }
 export interface GoogleStatus { configured: boolean; connected: boolean; email: string | null; calendars: GoogleCalendar[]; can_list_calendars: boolean; last_error: string | null }
 
@@ -26,6 +29,21 @@ function ok<T>(r: Res<T>): T { if (r.error) throw new Error(r.error.message); re
 const missingColumn = (e: { message: string } | null, col: string) => !!e && e.message.includes(col)
 const missingTable = (e: { message: string; code?: string } | null) => !!e && (e.code === '42P01' || e.code === 'PGRST205' || /does not exist|could not find the table/i.test(e.message))
 
+/** Таблица и колонки желаний в Supabase — если в базе они называются иначе, поправь только здесь */
+const WISH = { table: 'wishes', title: 'title', note: 'note', link: 'url', price: 'price', category: 'category', fulfilled: 'fulfilled_at' }
+const wishFromDb = (r: Record<string, unknown>): WishRow => {
+  const price = r[WISH.price] == null || r[WISH.price] === '' ? null : Number(r[WISH.price])
+  return {
+    id: String(r.id), title: String(r[WISH.title] ?? ''), note: String(r[WISH.note] ?? ''), link: String(r[WISH.link] ?? ''),
+    price: price != null && Number.isFinite(price) ? price : null,
+    category: r[WISH.category] ? String(r[WISH.category]) : null, fulfilled: !!r[WISH.fulfilled],
+  }
+}
+/** Без «Исполнилось»: в базе это дата исполнения (fulfilled_at), её ставим отдельно, чтобы не затирать старую */
+const wishToDb = (w: WishFields) => ({
+  [WISH.title]: w.title, [WISH.note]: w.note || null, [WISH.link]: w.link || null, [WISH.price]: w.price, [WISH.category]: w.category,
+})
+
 const TASK_BASE = 'id,title,status,sphere_id,project_id,due_date,start_time,estimate_minutes,done_at'
 
 export class KolaApi {
@@ -33,6 +51,7 @@ export class KolaApi {
   /** Необязательные колонки задач (их добавляют SQL-патчи): пока колонки нет, плагин её не трогает */
   private has = { tags: true, obsidian_link: true }
   journalReady = true
+  wishesReady = true
   private refs: { at: number; spheres: Sphere[]; projects: Project[]; habits: Habit[] } | null = null
 
   constructor(url: string, key: string, store: SessionStore) {
@@ -170,6 +189,24 @@ export class KolaApi {
   }
   async saveJournal(day: string, s: DiaryState) {
     ok(await this.sb.from('journal_entries').upsert({ day, text: s.text.trim() ? s.text : null, mood: s.mood, favorite: s.favorite }, { onConflict: 'user_id,day' }))
+  }
+
+  // ---------- желания ----------
+  /** Все желания; wishesReady = false — таблицы желаний в базе нет */
+  async wishes(): Promise<WishRow[]> {
+    const r = await this.sb.from(WISH.table).select('*')
+    if (missingTable(r.error)) { this.wishesReady = false; return [] }
+    this.wishesReady = true
+    return (ok(r as Res<Record<string, unknown>[]>) ?? []).map(wishFromDb)
+  }
+  async addWish(w: WishFields): Promise<string> {
+    const r = await this.sb.from(WISH.table).insert({ ...wishToDb(w), [WISH.fulfilled]: w.fulfilled ? new Date().toISOString() : null }).select('id').single()
+    return String((ok(r) as { id: string }).id)
+  }
+  async saveWish(id: string, w: WishFields) {
+    ok(await this.sb.from(WISH.table).update(w.fulfilled ? wishToDb(w) : { ...wishToDb(w), [WISH.fulfilled]: null }).eq('id', id))
+    // уже исполненному желанию дату не меняем: ставим её только если её не было
+    if (w.fulfilled) ok(await this.sb.from(WISH.table).update({ [WISH.fulfilled]: new Date().toISOString() }).eq('id', id).is(WISH.fulfilled, null))
   }
 
   // ---------- Google Календарь (через функцию google-sync приложения: второй раз входить в Google не нужно) ----------

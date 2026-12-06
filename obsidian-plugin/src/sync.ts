@@ -26,7 +26,7 @@ export class Sync {
     if (this.isOwnWrite(file.path) || Date.now() - file.stat.mtime > 2000) return false
     return this.plugin.app.workspace.getLeavesOfType('markdown').some(l => (l.view as MarkdownView).file?.path === file.path)
   }
-  private markOwn(path: string) { this.own.set(path, Date.now()) }
+  markOwn(path: string) { this.own.set(path, Date.now()) }
 
   /** Весь дневник за последние WINDOW_DAYS дней (при первом запуске — весь) и сводка дня. Параллельный вызов ждёт текущий */
   syncAll(): Promise<SyncReport> {

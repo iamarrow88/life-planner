@@ -25,12 +25,18 @@ export interface KolaSettings {
   calendarIds: string[] | null
   calendarMode: CalMode
   calendarShowTasks: boolean
+  /** Желания ↔ заметки папки */
+  wishes: boolean
+  wishesFolder: string
+  /** На чём сошлись приложение и заметка при прошлой синхронизации — по id желания */
+  wishesLast: Record<string, { hash: string }>
 }
 
 export const DEFAULTS: KolaSettings = {
   url: '', key: '', appUrl: '', diary: true, summary: true, diaryHeading: 'Дневник', summaryHeading: 'День в KolaApp',
   auth: {}, lastSynced: {}, fullSyncDone: false, summaryFinalFor: '',
   calendarIds: null, calendarMode: 'month', calendarShowTasks: true,
+  wishes: true, wishesFolder: 'Желания', wishesLast: {},
 }
 
 export class KolaSettingTab extends PluginSettingTab {
@@ -77,6 +83,10 @@ export class KolaSettingTab extends PluginSettingTab {
     new Setting(el).setName('Сводка дня').setDesc('Что сделано, время по сферам и привычки — в отдельном разделе заметки дня. Обновляется сама, раздел перезаписывается.')
       .addToggle(t => t.setValue(p.settings.summary).onChange(async v => { p.settings.summary = v; await p.saveSettings() }))
     new Setting(el).setName('Заголовок раздела сводки').addText(t => t.setValue(p.settings.summaryHeading).onChange(async v => { p.settings.summaryHeading = v.trim() || DEFAULTS.summaryHeading; await p.saveSettings() }))
+    new Setting(el).setName('Желания').setHeading()
+    new Setting(el).setName('Желания в заметках').setDesc('Каждое желание из KolaApp — заметка в папке ниже (название — имя файла, свойства price, link, category, fulfilled). Новая заметка в этой папке становится желанием в приложении.')
+      .addToggle(t => t.setValue(p.settings.wishes).onChange(async v => { p.settings.wishes = v; await p.saveSettings() }))
+    new Setting(el).setName('Папка желаний').addText(t => t.setPlaceholder('Желания').setValue(p.settings.wishesFolder).onChange(async v => { p.settings.wishesFolder = v.trim() || DEFAULTS.wishesFolder; await p.saveSettings() }))
     new Setting(el).setName('Календарь').setHeading()
     el.createEl('p', { cls: 'setting-item-description', text: 'События Google Календаря — из того же подключения, что в KolaApp (⚙ Настройки → Google Календарь). Какие календари показывать, выбирается значком над календарём. Вкладка открывается командой «Открыть календарь» или из меню KolaApp; в заметку календарь вставляется блоком kola-calendar.' })
     new Setting(el).setName('Задачи KolaApp в календаре').setDesc('Показывать задачи с датой рядом с событиями')

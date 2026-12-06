@@ -10,6 +10,7 @@ import { dailyConfig, dayOfPath } from './daily'
 import { lineToTitle } from './format'
 import { DEFAULTS, KolaSettingTab, type KolaSettings } from './settings'
 import { Sync } from './sync'
+import { WishSync } from './wishes'
 import { TimerStatus, buildMenu, pickTaskForTimer } from './timer'
 import { KolaCalendar } from './calendar'
 import { parseCalendarBlock } from './calendarModel'
@@ -20,6 +21,7 @@ export default class KolaPlugin extends Plugin {
   settings: KolaSettings = { ...DEFAULTS }
   api: KolaApi | null = null
   sync = new Sync(this)
+  wishes = new WishSync(this)
   timer: TimerStatus | null = null
   private listeners = new Set<() => void>()
   private pending = new Map<string, number>()
@@ -47,6 +49,7 @@ export default class KolaPlugin extends Plugin {
 
     this.addCommand({ id: 'open-calendar', name: 'Открыть календарь', callback: () => void this.openCalendar() })
     this.addCommand({ id: 'sync', name: 'Синхронизировать дневник и сводку дня', callback: () => void this.syncNow(true) })
+    this.addCommand({ id: 'sync-wishes', name: 'Синхронизировать желания', callback: () => void this.wishes.sync(true).catch(e => new Notice('KolaApp: ' + (e as Error).message)) })
     this.addCommand({ id: 'task-from-line', name: 'Задача из строки → во «Входящие»', editorCallback: (editor, ctx) => void this.taskFromLine(editor, ctx) })
     this.addCommand({ id: 'timer-start', name: 'Запустить таймер…', callback: () => void pickTaskForTimer(this) })
     this.addCommand({
@@ -68,7 +71,14 @@ export default class KolaPlugin extends Plugin {
       this.pending.set(day, window.setTimeout(() => { this.pending.delete(day); void this.sync.syncOneDay(day).then(r => this.report(r, false)).catch(() => { /* нет сети — догоним при следующей синхронизации */ }) }, 3000))
     }))
     this.registerInterval(window.setInterval(() => void this.syncNow(false), 5 * 60_000))
-    this.app.workspace.onLayoutReady(() => { void this.timer?.refresh(); void this.syncNow(false) })
+    this.app.workspace.onLayoutReady(() => {
+      void this.timer?.refresh(); void this.syncNow(false)
+      // события файлов подключаем после загрузки хранилища: на старте Obsidian шлёт «create» для каждого файла
+      const onWishFile = (f: unknown) => { if (f instanceof TFile && this.settings.wishes && this.wishes.inFolder(f.path) && !this.sync.isOwnWrite(f.path)) this.wishes.schedule() }
+      this.registerEvent(this.app.vault.on('modify', onWishFile))
+      this.registerEvent(this.app.vault.on('create', onWishFile))
+      this.registerEvent(this.app.vault.on('rename', onWishFile))
+    })
   }
 
   onunload() { for (const t of this.pending.values()) window.clearTimeout(t) }
@@ -99,9 +109,13 @@ export default class KolaPlugin extends Plugin {
     if (!this.api) { if (manual) new Notice('KolaApp: укажите подключение в настройках плагина'); return }
     try {
       if (!(await this.api.email())) { if (manual) new Notice('KolaApp: войдите в настройках плагина'); return }
+      const wishesDone = this.settings.wishes
+        ? this.wishes.sync(manual).catch(e => { if (manual) new Notice('KolaApp: ' + (e as Error).message) })
+        : Promise.resolve()
       const r = await this.sync.syncAll()
       if (this.settings.diary && !this.api.journalReady && manual) new Notice('KolaApp: в базе нет дневника — выполните planner_journal.sql в Supabase')
       this.report(r, manual)
+      await wishesDone
     } catch (e) { if (manual) new Notice('KolaApp: ' + (e as Error).message) }
   }
 
