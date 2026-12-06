@@ -1,0 +1,7 @@
+# Личный ключ ввода — в git не попадает
+capture.properties
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
