@@ -1,6 +1,6 @@
 // Приложение для телефона (Capacitor): то, что отличает его от сайта/PWA.
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
-import { watch } from 'vue'
+import { computed, watch } from 'vue'
 import type { Router } from 'vue-router'
 import type { useApp } from '../stores/app'
 import { weekStart } from './time'
@@ -28,7 +28,7 @@ export async function initNative(app: ReturnType<typeof useApp>, router: Router)
 
   // светлая полоса сверху, тёмные значки — как фон приложения
   StatusBar.setStyle({ style: Style.Light }).catch(() => {})
-  StatusBar.setBackgroundColor({ color: '#E6E0FB' }).catch(() => {})
+  StatusBar.setBackgroundColor({ color: '#F6F5FA' }).catch(() => {})
 
   // «Назад» на Android: сначала закрыть открытое окно, потом вернуться по истории, на главном экране — свернуть приложение
   App.addListener('backButton', ({ canGoBack }) => {
@@ -142,7 +142,14 @@ export async function initNative(app: ReturnType<typeof useApp>, router: Router)
   // при сворачивании — только если есть несохранённая в расписании правка
   flushReminders = () => (dirty ? resyncNow() : Promise.resolve())
   resyncFn = resync
-  watch(() => [app.data, app.today], resync, { deep: true, immediate: true })
+  // Следим не за всеми данными целиком (глубокий обход тормозит), а за короткой «подписью» только того, от чего зависят напоминания
+  const reminderKey = computed(() => {
+    const parts: string[] = [app.today, app.running ? `${app.running.id}@${app.running.started_at}` : '', app.reviewFor(weekStart(app.today))?.completed_at ?? '']
+    for (const t of app.data.tasks) if (t.remind_before_minutes != null || t.status === 'done') parts.push(`${t.id}|${t.status}|${t.due_date}|${t.start_time}|${t.remind_before_minutes}|${t.title}`)
+    for (const h of app.data.habits) if (h.remind_at) parts.push(`${h.id}|${h.remind_at}|${h.name}|${app.habitActiveOn(h, app.today) ? 1 : 0}|${app.habitIsDone(h) ? 1 : 0}`)
+    return parts.join('\n')
+  })
+  watch(reminderKey, resync, { immediate: true })
   // вернулись в приложение: данные могли измениться на другом устройстве
   App.addListener('resume', () => { if (app.user && !app.holdReloads) void app.load().then(resync) })
 }

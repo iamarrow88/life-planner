@@ -49,15 +49,15 @@ function closePostpone() { postponeMenu.value = null }
 <template>
   <!-- Цвет приоритета — в style.css; у выполненных задач и при выключенном модуле его нет -->
   <div :class="app.showPriority && task.priority && !done ? ['task-pri', 'task-pri-' + task.priority] : undefined">
-  <div class="flex" :class="dense ? 'flex-col items-start gap-1 px-1.5 py-1.5' : 'items-center gap-3 px-3 py-2.5'">
+  <div class="flex" :class="dense ? 'flex-col items-start gap-1 px-1.5 py-1.5' : 'items-center gap-3.5 px-4 py-3'">
     <span v-if="sortable && app.orderReady" data-drag-handle class="-ml-1 -mr-1.5 shrink-0 cursor-grab touch-none select-none px-1 text-base leading-none text-mute/70 hover:text-accent" role="button" aria-label="Перетащить задачу" title="Перетащи, чтобы изменить порядок">⋮⋮</span>
-    <button class="grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 transition"
-      :class="done ? 'border-success bg-success text-white' : 'border-line hover:border-accent'"
+    <button class="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full border-[1.5px] transition"
+      :class="done ? 'check-done border-transparent bg-brand text-white' : 'border-[#C9C4D8] hover:border-accent'"
       :aria-label="done ? 'Вернуть в работу' : 'Выполнено'" @click="app.toggleDone(task)">
       <svg v-if="done" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10" /></svg>
     </button>
     <div class="min-w-0 flex-1" :class="dense && 'w-full'">
-      <button class="flex w-full items-center gap-1.5 text-left hover:text-accent" :class="dense ? 'text-[13px] leading-tight' : 'text-[15px]'" @click="app.openTask(task.id)">
+      <button class="flex w-full items-center gap-1.5 text-left" :class="dense ? 'text-[13px] leading-tight' : 'text-base'" @click="app.openTask(task.id)">
         <span class="min-w-0" :class="[dense || wrapTitle ? '[overflow-wrap:anywhere]' : 'truncate', done && 'text-mute line-through']">{{ task.title }}</span>
         <ComplexityBall v-if="task.complexity && app.showComplexity" :level="task.complexity" class="text-mute/70" />
       </button>
@@ -85,7 +85,7 @@ function closePostpone() { postponeMenu.value = null }
     <button v-if="canPostpone" type="button" class="grid h-9 w-9 shrink-0 place-items-center rounded-full text-lg text-mute transition hover:bg-accent-soft hover:text-accent"
       :class="postponeMenu && 'bg-accent-soft text-accent'" aria-label="Перенести задачу" title="Перенести: завтра, на выходные, на следующую неделю" data-test="postpone" @click="openPostpone"><Icon name="postpone" :size="18" /></button>
     <button v-if="showTimer" class="grid h-9 w-9 shrink-0 place-items-center rounded-full transition"
-      :class="isRunning ? 'bg-[#CFC9E8] text-accent-deep ring-1 ring-accent/30' : 'bg-accent-soft text-accent hover:brightness-95'"
+      :class="isRunning ? 'bg-brand text-white' : 'bg-accent-soft text-accent hover:brightness-95'"
       :aria-label="isRunning ? 'Остановить таймер' : 'Запустить таймер'"
       @click="isRunning ? app.stopTimer() : app.startTimer({ task_id: task.id })">
       <svg v-if="isRunning" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2" /></svg>

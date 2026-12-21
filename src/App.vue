@@ -33,17 +33,27 @@ watch([() => route.query.task, () => app.ready, () => app.user], ([id]) => {
 void initNative(app, router)
 // сайт: убирать из шторки push-уведомления о том, что уже сделано
 if (!isNative) initWebNotificationCleanup(app, () => !!app.reviewFor(weekStart(app.today))?.completed_at)
-const allTabs = [
+/** Главные списки: они же вкладки внизу на телефоне */
+const mainTabs = [
   { to: '/inbox', label: 'Входящие', icon: 'inbox' },
   { to: '/today', label: 'Сегодня', icon: 'today' },
-  { to: '/diary', label: 'Дневник', icon: 'diary' },
-  { to: '/spheres', label: 'Сферы', icon: 'spheres' },
-  { to: '/misc', label: 'Списки', icon: 'misc' },
+  { to: '/upcoming', label: 'Скоро', icon: 'upcoming' },
+  { to: '/someday', label: 'Когда-нибудь', icon: 'someday' },
 ] as const
-/** Вкладка «Дневник» — только если модуль включён */
-const tabs = computed(() => allTabs.filter(t => t.to !== '/diary' || app.modOn('diary')))
-/** Разделы без своей вкладки: пока они открыты, подсвечена вкладка, из которой в них приходят */
-const parentTab = computed(() => (route.path === '/review' ? (app.modOn('diary') ? '/diary' : '/spheres') : ['/wishes', '/library', '/movies', '/shopping', '/monthly'].includes(route.path) ? '/misc' : null))
+/** Остальные разделы: на телефоне — на экране «Ещё», на компьютере — в боковом меню ниже главных списков */
+const moreTabs = computed(() => [
+  { to: '/logbook', label: 'Журнал', icon: 'logbook' },
+  { to: '/spheres', label: 'Сферы', icon: 'spheres' },
+  ...(app.modOn('diary') ? [{ to: '/diary', label: 'Дневник', icon: 'diary' as const }] : []),
+  { to: '/misc', label: 'Списки', icon: 'misc' },
+] as const)
+const phoneTabs = [...mainTabs, { to: '/menu', label: 'Ещё', icon: 'more' }] as const
+const MENU_PATHS = ['/menu', '/logbook', '/spheres', '/diary', '/misc', '/review', '/wishes', '/library', '/movies', '/shopping', '/monthly', '/more']
+const underMenu = computed(() => MENU_PATHS.some(p => route.path === p || route.path.startsWith(p + '/')))
+/** Подсвечена ли вкладка: на «Ещё» — любой из вложенных разделов */
+const isOn = (to: string) => (to === '/menu' ? underMenu.value : route.path === to || route.path.startsWith(to + '/'))
+/** Раздел без своей строки в боковом меню: подсвечиваем тот, откуда в него приходят */
+const sideOn = (to: string) => isOn(to) || (to === (app.modOn('diary') ? '/diary' : '/spheres') && route.path === '/review') || (to === '/misc' && ['/wishes', '/library', '/movies', '/shopping', '/monthly'].includes(route.path))
 const showShell = computed(() => !!app.user && route.path !== '/login')
 const badge = computed(() => app.inbox.length + app.staleDeferred.length)
 /** Прокручиваемая часть экрана: на ней работает «потяни вниз — обновится» */
@@ -61,12 +71,19 @@ async function logout() { await app.signOut(); router.push('/login') }
         <img :src="logo" alt="" class="h-8 w-8" /> KolaApp
       </div>
       <nav class="flex flex-col gap-1">
-        <RouterLink v-for="t in tabs" :key="t.to" :to="t.to"
-          class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium text-mute hover:bg-accent-soft"
-          :class="t.to === parentTab && '!bg-accent-soft !text-accent'" active-class="!bg-accent-soft !text-accent">
+        <RouterLink v-for="t in mainTabs" :key="t.to" :to="t.to"
+          class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium transition"
+          :class="sideOn(t.to) ? 'bg-accent-soft text-accent' : 'text-mute hover:bg-accent-soft'">
           <NavIcon :name="t.icon" />
           <span class="flex-1">{{ t.label }}</span>
-          <span v-if="t.to === '/inbox' && badge" class="rounded-full bg-white/90 px-2 text-xs font-semibold text-accent-deep ring-1 ring-accent/25">{{ badge }}</span>
+          <span v-if="t.to === '/inbox' && badge" class="rounded-full bg-brand px-2 text-xs font-semibold text-white">{{ badge }}</span>
+        </RouterLink>
+        <div class="my-2 border-t border-line"></div>
+        <RouterLink v-for="t in moreTabs" :key="t.to" :to="t.to"
+          class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium transition"
+          :class="sideOn(t.to) ? 'bg-accent-soft text-accent' : 'text-mute hover:bg-accent-soft'">
+          <NavIcon :name="t.icon" />
+          <span class="flex-1">{{ t.label }}</span>
         </RouterLink>
       </nav>
       <RouterLink to="/more" class="mt-auto flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium text-mute hover:bg-accent-soft" active-class="!bg-accent-soft !text-accent" data-test="side-settings">
@@ -103,12 +120,12 @@ async function logout() { await app.signOut(); router.push('/login') }
 
     <!-- Нижняя панель на телефоне -->
     <nav class="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-20 flex gap-0.5 rounded-[1.75rem] glass p-1 md:hidden">
-      <RouterLink v-for="t in tabs" :key="t.to" :to="t.to"
-        class="relative flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-3xl py-1.5 text-[11px] font-medium text-mute transition"
-        :class="t.to === parentTab && '!bg-accent-soft !text-accent'" active-class="!bg-accent-soft !text-accent">
+      <RouterLink v-for="t in phoneTabs" :key="t.to" :to="t.to"
+        class="relative flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-3xl py-1.5 text-[11px] font-medium transition"
+        :class="isOn(t.to) ? 'bg-accent-soft text-accent' : 'text-mute'">
         <NavIcon :name="t.icon" />
-        {{ t.label }}
-        <span v-if="t.to === '/inbox' && badge" class="absolute right-[22%] top-0.5 rounded-full bg-white px-1.5 text-[10px] font-semibold text-accent-deep ring-1 ring-accent/30">{{ badge }}</span>
+        <span class="max-w-full truncate px-0.5" :class="t.to === '/someday' && 'text-[10px] tracking-tight'">{{ t.label }}</span>
+        <span v-if="t.to === '/inbox' && badge" class="absolute right-[18%] top-0.5 rounded-full bg-brand px-1.5 text-[10px] font-semibold text-white">{{ badge }}</span>
       </RouterLink>
     </nav>
   </div>

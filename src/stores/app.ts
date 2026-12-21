@@ -550,14 +550,20 @@ export const useApp = defineStore('app', () => {
     // у задачи впервые появилось время (например, перенесли на конкретное время) — напоминание как у новой
     if (patch.start_time && !('remind_before_minutes' in patch) && cur && !cur.start_time && cur.remind_before_minutes == null) patch = { ...patch, remind_before_minutes: DEFAULT_REMIND }
     // выполнили задачу, по которой идёт таймер, — останавливаем его: время записывается до этого момента
+    // Оптимистично: меняем задачу на экране сразу (статус, дата, время, напоминание), база догоняет; при ошибке откатываем
+    const OPT = ['status', 'due_date', 'start_time', 'remind_before_minutes', 'postpones'] as const
+    const live = data.value.tasks.find(t => t.id === id)
+    const snap: Record<string, unknown> = {}
+    if (live) for (const k of OPT) if (k in patch) { snap[k] = (live as unknown as Record<string, unknown>)[k]; (live as unknown as Record<string, unknown>)[k] = (patch as Record<string, unknown>)[k] }
     if (patch.status === 'done' && !wasDone && running.value?.task_id === id) await stopTimer()
     const task = await guard(() => repo.updateTask(id, patch))
+    if (!task && live) Object.assign(live, snap)
     if (task) {
       const i = data.value.tasks.findIndex(t => t.id === id)
       if (i >= 0) data.value.tasks[i] = task
       if (wasDone !== (task.status === 'done')) { await syncWishWithTask(task); await syncMonthlyWithTask(task) }
       // выполнили повторяющуюся задачу — следующая могла создаться (режим «после выполнения»)
-      if (patch.status === 'done' && task.recurrence_id) await load()
+      if (patch.status === 'done' && task.recurrence_id) { if (holdReloads.value) await load(); else void reloadQuietly() }
       syncGoogleSoon()
     }
   }
@@ -1329,7 +1335,19 @@ export const useApp = defineStore('app', () => {
 
   /** Отметка привычки; day — другой день (например, вечерняя таблетка, отмеченная после полуночи) */
   async function bumpHabit(h: Habit, delta: number, day: string = today.value) {
+    // Оптимистично: отметка видна сразу, не дожидаясь ответа базы (при ошибке возвращаем как было)
+    const entries = data.value.habitEntries
+    const idx0 = entries.findIndex(x => x.habit_id === h.id && x.entry_date === today.value)
+    const prevValue = idx0 >= 0 ? entries[idx0].value : 0
+    if (day === today.value) {
+      const v = Math.max(0, prevValue + delta)
+      if (idx0 >= 0) entries[idx0] = { ...entries[idx0], value: v }; else entries.push({ habit_id: h.id, entry_date: today.value, value: v })
+    }
     const e = await guard(() => repo.bumpHabit(h.id, delta, day)) as HabitEntry | undefined
+    if (!e && day === today.value) {
+      const j = data.value.habitEntries.findIndex(x => x.habit_id === h.id && x.entry_date === today.value)
+      if (j >= 0) { if (idx0 < 0) data.value.habitEntries.splice(j, 1); else data.value.habitEntries[j] = { ...data.value.habitEntries[j], value: prevValue } }
+    }
     if (!e) return false
     if (day !== today.value) return true  // в памяти держим только сегодняшние отметки
     const list = data.value.habitEntries

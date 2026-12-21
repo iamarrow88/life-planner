@@ -6,10 +6,14 @@ export default {
   theme: {
     extend: {
       fontFamily: { sans: ['Onest', 'system-ui', 'sans-serif'] },
+      backgroundImage: {
+        brand: 'linear-gradient(135deg, #7C5CE6 0%, #E4569E 100%)',
+        'brand-soft': 'linear-gradient(135deg, #F1EBFE 0%, #FDEBF4 100%)',
+      },
       colors: {
-        bg: '#F1EEFB', card: '#FFFFFF', ink: '#211D38', mute: '#625F78', line: '#E8E4F3',
-        // пыльная лаванда: спокойнее насыщенного фиолетового; текст accent на accent-soft — контраст 4.5+
-        accent: { DEFAULT: '#6B63A3', soft: '#EEECF7', deep: '#3F3872' },
+        bg: '#F6F5FA', card: '#FFFFFF', ink: '#1F1B2E', mute: '#6B677D', line: '#E9E6F1',
+        // акцент: фиолетовый → розовый. Для текста и рамок — фиолетовый (accent), для заливок — градиент bg-brand
+        accent: { DEFAULT: '#6D4AD6', soft: '#F2EDFD', deep: '#3B2A86', pink: '#E4569E' },
         // зелёный — только для сделанного: выполненные задачи, отметки и потраченное время
         success: { DEFAULT: '#1D7052', soft: '#E1F3EB' },
       },

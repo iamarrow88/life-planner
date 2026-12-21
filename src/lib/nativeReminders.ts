@@ -6,7 +6,7 @@
 //   * таймер: раз в 40 минут «Всё ещё занимаешься этим?», после 3 часов — «Возможно, ты забыла его выключить»;
 //   * итог недели: в воскресенье в 19:00, если итог этой недели не завершён.
 // Расписание пересобирается при каждом изменении данных и при сворачивании приложения: всё старое снимается
-// (в том числе то, что ставили в прошлый раз, и напоминания уже сделанного) и ставится заново на 14 дней вперёд.
+// (в том числе то, что ставили в прошлый раз, и напоминания уже сделанного) и ставится заново на 7 дней вперёд (обычно обновляется только то, что изменилось).
 // Заодно из шторки убираются уведомления, которые больше не актуальны: задачу выполнили, перенесли или удалили, таймер остановили.
 import { LocalNotifications, type LocalNotificationSchema } from '@capacitor/local-notifications'
 import type { PostponeKind } from '../stores/app'
@@ -14,7 +14,11 @@ import type { Habit, Task, TimeEntry } from '../types'
 import { addDays, fmtMinutes, hhmm, weekStart } from './time'
 import { FORGOTTEN_MINUTES, NUDGE_MINUTES } from '../stores/app'
 
-const DAYS_AHEAD = 14
+const DAYS_AHEAD = 7
+/** Сколько ближайших напоминаний держим в системе (Android не любит сотни будильников) */
+const MAX_SCHEDULED = 150
+/** Полная пересборка (снять всё и поставить заново) — не чаще, чем раз в столько; между ними меняем только то, что изменилось */
+const FULL_EVERY_MS = 6 * 3600_000
 const CHANNEL = 'reminders'
 /** Кнопки у напоминания о задаче. Android показывает не больше трёх, поэтому остальные варианты переноса — в «Перенести…» */
 const TASK_ACTIONS = 'task'
@@ -119,6 +123,17 @@ function lastScheduled(): number[] {
 }
 function rememberScheduled(ids: number[]) { try { localStorage.setItem(SCHEDULED_KEY, JSON.stringify(ids)) } catch { /* не страшно */ } }
 
+/** Что поставлено в прошлый раз: id → «время|заголовок|текст». По нему видно, что изменилось, и пересобирать всё не нужно */
+const STATE_KEY = 'kola-reminder-state'
+interface RState { t: number; s: Record<string, string> }
+const sigOf = (n: LocalNotificationSchema) => `${+n.schedule!.at!}|${n.title}|${n.body}`
+function loadState(): RState | null {
+  try { const v = JSON.parse(localStorage.getItem(STATE_KEY) ?? 'null'); return v && typeof v.t === 'number' && v.s ? v : null } catch { return null }
+}
+function saveState(t: number, top: LocalNotificationSchema[]) {
+  try { localStorage.setItem(STATE_KEY, JSON.stringify({ t, s: Object.fromEntries(top.map(n => [n.id, sigOf(n)])) })) } catch { /* не страшно */ }
+}
+
 let channelReady = false
 async function ensureChannel() {
   if (channelReady) return
@@ -131,7 +146,7 @@ async function ensureChannel() {
 }
 
 /** Снять все поставленные напоминания и поставить заново по текущим данным. dataFresh — данные загружены полностью: только тогда можно убирать уведомления из шторки */
-export async function syncReminders(i: ReminderInput, dataFresh: boolean): Promise<number> {
+async function fullSync(i: ReminderInput, dataFresh: boolean): Promise<number> {
   const perm = await LocalNotifications.checkPermissions()
   if (perm.display !== 'granted') return 0
   await ensureChannel()
@@ -143,12 +158,45 @@ export async function syncReminders(i: ReminderInput, dataFresh: boolean): Promi
   const list = plan(i)
   // Android держит не больше ~500 будущих будильников на приложение — берём ближайшие
   list.sort((a, b) => +a.schedule!.at! - +b.schedule!.at!)
-  const top = list.slice(0, 400)
+  const top = list.slice(0, MAX_SCHEDULED)
   if (top.length) await LocalNotifications.schedule({ notifications: top })
   rememberScheduled(top.map(n => n.id))
+  saveState(Date.now(), top)
   if (dataFresh) {
     const { notifications } = await LocalNotifications.getDeliveredNotifications()
     // время берём после запроса к шторке: всё, что в ней уже есть, сработало раньше этого момента
+    const stale = staleDelivered(notifications, i)
+    if (stale.length) await LocalNotifications.removeDeliveredNotificationsById({ ids: stale })
+  }
+  return top.length
+}
+
+/**
+ * Обновить напоминания. Обычно — только разница с прошлым разом (отменить изменившиеся, поставить новые): это быстро.
+ * Раз в несколько часов (и при первом запуске) — полная пересборка на случай, если система что-то потеряла.
+ * dataFresh — данные загружены полностью: только тогда можно убирать уведомления из шторки.
+ */
+export async function syncReminders(i: ReminderInput, dataFresh: boolean): Promise<number> {
+  const prev = loadState()
+  if (!prev || Date.now() - prev.t > FULL_EVERY_MS) return fullSync(i, dataFresh)
+  const perm = await LocalNotifications.checkPermissions()
+  if (perm.display !== 'granted') return 0
+  await ensureChannel()
+  const now = Date.now()
+  const top = plan(i, now).sort((a, b) => +a.schedule!.at! - +b.schedule!.at!).slice(0, MAX_SCHEDULED)
+  const want = new Map(top.map(n => [n.id, sigOf(n)]))
+  const cancel = new Set<number>(doneIds(i).filter(id => String(id) in prev.s))
+  for (const [k, sig] of Object.entries(prev.s)) {
+    const id = Number(k)
+    if (want.has(id)) { if (want.get(id) !== sig) cancel.add(id) }
+    else if (Number(sig.split('|')[0]) > now) cancel.add(id) // ещё не сработавшее, но уже не нужное; сработавшие не трогаем
+  }
+  const add = top.filter(n => prev.s[n.id] !== want.get(n.id))
+  if (cancel.size) await LocalNotifications.cancel({ notifications: [...cancel].map(id => ({ id })) })
+  if (add.length) await LocalNotifications.schedule({ notifications: add })
+  saveState(prev.t, top)
+  if (dataFresh) {
+    const { notifications } = await LocalNotifications.getDeliveredNotifications()
     const stale = staleDelivered(notifications, i)
     if (stale.length) await LocalNotifications.removeDeliveredNotificationsById({ ids: stale })
   }

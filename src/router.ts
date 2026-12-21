@@ -8,6 +8,10 @@ export const router = createRouter({
     { path: '/', redirect: '/inbox' },
     { path: '/login', component: () => import('./views/LoginView.vue'), meta: { public: true } },
     { path: '/inbox', component: () => import('./views/InboxView.vue') },
+    { path: '/upcoming', component: () => import('./views/UpcomingView.vue') },
+    { path: '/someday', component: () => import('./views/SomedayView.vue') },
+    { path: '/logbook', component: () => import('./views/LogbookView.vue') },
+    { path: '/menu', component: () => import('./views/MenuView.vue') },
     {
       path: '/today',
       // календарь цикла живёт внутри «Сегодня»: отдельной вкладки в меню у него нет

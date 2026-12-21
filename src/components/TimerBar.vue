@@ -36,7 +36,7 @@ function openRunning() {
       <span class="relative flex h-2.5 w-2.5 shrink-0"><span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent/50"></span><span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-accent"></span></span>
       <button type="button" class="min-w-0 flex-1 truncate text-left text-sm font-medium text-ink hover:text-accent" :title="'Открыть: ' + app.runningTitle" data-test="timer-open" @click="openRunning">{{ app.runningTitle }} <span class="text-mute">›</span></button>
       <div class="text-base font-semibold tabular-nums text-accent-deep">{{ fmtClock(app.runningSeconds) }}</div>
-      <button type="button" class="rounded-full bg-[#CFC9E8] px-3.5 py-1.5 text-sm font-semibold text-accent-deep hover:bg-[#C6BFE3]" @click="app.stopTimer()">Стоп</button>
+      <button type="button" class="rounded-full bg-brand px-3.5 py-1.5 text-sm font-semibold text-white hover:brightness-105" @click="app.stopTimer()">Стоп</button>
     </div>
     <div v-if="app.forgotten" class="mx-auto mt-2 flex max-w-3xl items-center gap-3 rounded-2xl border border-red-100 bg-red-50/95 px-4 py-2 text-sm text-red-800">
       <span class="flex-1">Таймер идёт больше 3 часов — возможно, ты его забыла выключить.</span>

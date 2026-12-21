@@ -19,7 +19,7 @@ async function enable() {
   msg.value = ''
   state.value = await requestNotify()
   if (state.value === 'granted') {
-    msg.value = 'Уведомления включены. Напоминания поставлены на 14 дней вперёд.'
+    msg.value = 'Уведомления включены. Напоминания поставлены на 7 дней вперёд.'
     resyncReminders()
   }
 }
