@@ -2,7 +2,7 @@
 import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useApp } from '../stores/app'
-import { quickAddOpen } from '../lib/quickAdd'
+import { addListOpen, quickAddOpen } from '../lib/quickAdd'
 import NavList from '../components/NavList.vue'
 
 /** Главный экран телефона: поиск, списки со счётчиками, сферы с проектами и кнопка «+». На компьютере то же самое стоит в боковом меню, поэтому там сразу открывается «Сегодня» */
@@ -12,7 +12,7 @@ onMounted(() => { if (window.matchMedia('(min-width: 768px)').matches) void rout
 </script>
 
 <template>
-  <div class="md:hidden">
+  <div class="pb-20 md:hidden">
     <div class="mb-3 flex items-center gap-2">
       <button type="button" class="flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-line text-[16px] text-mute" data-test="home-search" @click="app.openSearch('')">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4-4" /></svg>
@@ -23,6 +23,14 @@ onMounted(() => { if (window.matchMedia('(min-width: 768px)').matches) void rout
       </RouterLink>
     </div>
     <NavList />
-    <button type="button" class="fixed bottom-[calc(env(safe-area-inset-bottom)+1.25rem)] right-5 z-30 grid h-14 w-14 place-items-center rounded-full bg-brand text-3xl leading-none text-white shadow-[0_6px_20px_rgba(124,92,230,0.45)] transition active:scale-95" aria-label="Новая задача" data-test="fab" @click="quickAddOpen = true">+</button>
+    <!-- Закреплённая нижняя панель: всегда под рукой, листать список до конца не нужно -->
+    <div class="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl" data-test="home-bar">
+      <div class="flex h-[4.5rem] items-center justify-between px-4">
+        <button type="button" class="flex h-12 items-center gap-3 rounded-xl px-3 text-[16px] font-medium text-mute active:bg-accent-soft" data-test="add-list" @click="addListOpen = true">
+          <span class="text-2xl leading-none">+</span>Добавить список
+        </button>
+        <button type="button" class="grid h-14 w-14 place-items-center rounded-full bg-brand text-3xl leading-none text-white shadow-[0_4px_14px_rgba(124,92,230,0.45)] transition active:scale-95" aria-label="Новая задача" data-test="fab" @click="quickAddOpen = true">+</button>
+      </div>
+    </div>
   </div>
 </template>

@@ -4,7 +4,8 @@ import { RouterView, useRoute, useRouter } from 'vue-router'
 import { useApp } from './stores/app'
 import NavList from './components/NavList.vue'
 import QuickAddSheet from './components/QuickAddSheet.vue'
-import { quickAddOpen } from './lib/quickAdd'
+import AddListSheet from './components/AddListSheet.vue'
+import { addListOpen, quickAddOpen } from './lib/quickAdd'
 import TimerBar from './components/TimerBar.vue'
 import TimeEditor from './components/TimeEditor.vue'
 import LongTimerFix from './components/LongTimerFix.vue'
@@ -55,6 +56,9 @@ async function logout() { await app.signOut(); router.push('/login') }
       <button class="btn-primary mb-3 w-full" data-test="side-add" @click="quickAddOpen = true">+ Новая задача</button>
       <button type="button" class="mb-3 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-line text-sm text-mute" @click="app.openSearch('')">Найти что угодно</button>
       <div class="-mx-1 min-h-0 flex-1 overflow-y-auto px-1"><NavList /></div>
+      <button type="button" class="flex shrink-0 items-center gap-3 border-t border-line px-3 py-2.5 text-[15px] font-medium text-mute hover:text-accent" data-test="side-add-list" @click="addListOpen = true">
+        <span class="w-[22px] text-center text-xl leading-none">+</span>Добавить список
+      </button>
       <RouterLink to="/more" class="mt-auto flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium text-mute hover:bg-accent-soft" active-class="!bg-accent-soft !text-accent" data-test="side-settings">
         <NavIcon name="more" /> Настройки
       </RouterLink>
@@ -93,5 +97,6 @@ async function logout() { await app.signOut(); router.push('/login') }
     <LongTimerFix />
 
     <QuickAddSheet />
+    <AddListSheet />
   </div>
 </template>
