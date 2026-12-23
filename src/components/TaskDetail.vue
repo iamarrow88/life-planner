@@ -60,9 +60,8 @@ const remindTouched = ref(false)
 // коротко: список стоит в одной строке с датой и временем
 const remindOptions = [['', 'нет'], ['0', 'в начале'], ['5', 'за 5 мин'], ['10', 'за 10 мин'], ['15', 'за 15 мин'], ['30', 'за 30 мин'], ['60', 'за 1 час']]
 const busy = ref(false)
-/** Длительность по умолчанию — 15 минут (её отдельной кнопки нет), кнопки начинаются с 30 */
-const DEFAULT_ESTIMATE = 15
-const presets = [30, 45, 60, 90, 120]
+/** Быстрый выбор длительности; по умолчанию она не задана */
+const presets = [15, 30, 45, 60, 90, 120]
 const isRunning = computed(() => !!task.value && app.running?.task_id === task.value.id)
 const spent = computed(() => (task.value ? app.taskSeconds(task.value.id) : 0))
 /** Переносы кнопкой «↷»: больше трёх — повод задуматься, подсвечиваем красным */
@@ -117,8 +116,7 @@ watch(() => task.value?.id, () => {
   priority.value = t.priority ?? null
   complexity.value = t.complexity ?? null
   title.value = t.title; note.value = t.note ?? ''; tags.value = [...(t.tags ?? [])]; date.value = t.due_date ?? ''; time.value = t.start_time?.slice(0, 5) ?? ''
-  // у задачи по повтору длительность берётся из правила — 15 по умолчанию не подставляем, чтобы не менять правило
-  estimate.value = t.estimate_minutes ?? (t.recurrence_id ? null : DEFAULT_ESTIMATE); budget.value = t.budget == null ? null : Number(t.budget); noDate.value = t.status === 'planned' && !t.due_date && !t.anytime; sphereId.value = t.sphere_id ?? ''; projectId.value = t.project_id ?? ''
+  estimate.value = t.estimate_minutes ?? null; budget.value = t.budget == null ? null : Number(t.budget); noDate.value = t.status === 'planned' && !t.due_date && !t.anytime; sphereId.value = t.sphere_id ?? ''; projectId.value = t.project_id ?? ''
   remind.value = t.remind_before_minutes == null ? '' : String(t.remind_before_minutes); remindTouched.value = false
   repeat.value = !!rule.value
   schedule.value = rule.value ? scheduleOf(rule.value) : defaultSchedule(t.due_date ?? app.today)
@@ -402,7 +400,7 @@ async function share() {
           <div class="mb-1 text-xs text-mute">Займёт, минут</div>
           <div class="flex flex-wrap items-center gap-1.5">
             <EstimateInput v-model="estimate" width="!w-20 !px-2" />
-            <button v-for="p in presets" :key="p" type="button" class="chip px-2.5 py-1.5" :class="estimate === p && 'chip-on'" @click="estimate = estimate === p ? DEFAULT_ESTIMATE : p">{{ p }}</button>
+            <button v-for="p in presets" :key="p" type="button" class="chip px-2.5 py-1.5" :class="estimate === p && 'chip-on'" @click="estimate = estimate === p ? null : p">{{ p }}</button>
             <button v-if="estimate" type="button" class="px-1 text-base leading-none text-mute" aria-label="Без оценки времени" @click="estimate = null">×</button>
           </div>
         </div>

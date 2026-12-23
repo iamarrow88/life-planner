@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useApp } from '../stores/app'
 import ProgressPie from './ProgressPie.vue'
+import { projectTasks } from '../lib/projectTasks'
 
 /** Список разделов в стиле Things: главные списки со счётчиками, ниже сферы-области с проектами. Один и тот же на главном экране телефона и в боковом меню компьютера */
 const app = useApp()
@@ -32,11 +33,8 @@ function toggle(id: string) {
   collapsed.value = collapsed.value.includes(id) ? collapsed.value.filter(x => x !== id) : [...collapsed.value, id]
   try { localStorage.setItem(KEY, JSON.stringify(collapsed.value)) } catch { /* не страшно */ }
 }
-const progress = (projectId: string) => {
-  const all = app.data.tasks.filter(t => t.project_id === projectId)
-  return all.length ? all.filter(t => t.status === 'done').length / all.length : 0
-}
-const openIn = (projectId: string) => app.data.tasks.filter(t => t.project_id === projectId && t.status !== 'done').length
+const progress = (projectId: string) => projectTasks(app.data.tasks, projectId).progress
+const openIn = (projectId: string) => projectTasks(app.data.tasks, projectId).open.length
 
 const extra = computed(() => [
   ...(app.modOn('diary') ? [{ to: '/diary', label: 'Дневник' }] : []),
@@ -63,14 +61,6 @@ const extra = computed(() => [
         </RouterLink>
       </li>
     </ul>
-
-    <button type="button" class="mt-2 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-mute" :aria-expanded="archiveOpen" data-test="archive-toggle" @click="archiveOpen = !archiveOpen">
-      <span class="flex-1 text-left">Архив</span><span>{{ archiveOpen ? '▴' : '▾' }}</span>
-    </button>
-    <RouterLink v-if="archiveOpen" to="/logbook" :class="rowCls(isOn('/logbook'))" data-test="nav-logbook">
-      <svg width="28" height="28" viewBox="0 0 24 24" class="shrink-0" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3.5" fill="none" stroke="#2E9E5B" stroke-width="1.8" /><path d="M7.5 12.5l3 3 6-7" fill="none" stroke="#2E9E5B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
-      <span class="flex-1 font-semibold">Журнал</span>
-    </RouterLink>
 
     <div class="my-4 border-t border-line"></div>
 
@@ -101,5 +91,13 @@ const extra = computed(() => [
         <RouterLink :to="e.to" :class="rowCls(isOn(e.to))" class="!py-2.5 text-[16px] text-mute"><span class="flex-1">{{ e.label }}</span><span>›</span></RouterLink>
       </li>
     </ul>
+
+    <button type="button" class="mt-2 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-mute" :aria-expanded="archiveOpen" data-test="archive-toggle" @click="archiveOpen = !archiveOpen">
+      <span class="flex-1 text-left">Архив</span><span>{{ archiveOpen ? '▴' : '▾' }}</span>
+    </button>
+    <RouterLink v-if="archiveOpen" to="/logbook" :class="rowCls(isOn('/logbook'))" data-test="nav-logbook">
+      <svg width="28" height="28" viewBox="0 0 24 24" class="shrink-0" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3.5" fill="none" stroke="#2E9E5B" stroke-width="1.8" /><path d="M7.5 12.5l3 3 6-7" fill="none" stroke="#2E9E5B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      <span class="flex-1 font-semibold">Журнал</span>
+    </RouterLink>
   </nav>
 </template>
