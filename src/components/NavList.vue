@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useApp } from '../stores/app'
 import ProgressPie from './ProgressPie.vue'
+import { projectTasks } from '../lib/projectTasks'
 
 /** Список разделов в стиле Things: главные списки со счётчиками, ниже сферы-области с проектами. Один и тот же на главном экране телефона и в боковом меню компьютера */
 const app = useApp()
@@ -32,11 +33,8 @@ function toggle(id: string) {
   collapsed.value = collapsed.value.includes(id) ? collapsed.value.filter(x => x !== id) : [...collapsed.value, id]
   try { localStorage.setItem(KEY, JSON.stringify(collapsed.value)) } catch { /* не страшно */ }
 }
-const progress = (projectId: string) => {
-  const all = app.data.tasks.filter(t => t.project_id === projectId)
-  return all.length ? all.filter(t => t.status === 'done').length / all.length : 0
-}
-const openIn = (projectId: string) => app.data.tasks.filter(t => t.project_id === projectId && t.status !== 'done').length
+const progress = (projectId: string) => projectTasks(app.data.tasks, projectId).progress
+const openIn = (projectId: string) => projectTasks(app.data.tasks, projectId).open.length
 
 const extra = computed(() => [
   ...(app.modOn('diary') ? [{ to: '/diary', label: 'Дневник' }] : []),
