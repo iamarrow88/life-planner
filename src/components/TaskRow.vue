@@ -11,6 +11,8 @@ import SubtaskList from './SubtaskList.vue'
 import PostponeOptions from './PostponeOptions.vue'
 import ComplexityBall from './ComplexityBall.vue'
 import Icon from './Icon.vue'
+import { shortDate } from '../lib/time'
+import { useSwipe } from '../lib/swipe'
 
 /** sortable — показать ручку ⋮⋮ для перетаскивания (список с v-drag-sort) */
 // затраченное время правится в карточке задачи (⏱ Время), отдельной кнопки в строке нет
@@ -44,15 +46,30 @@ function openPostpone(e: MouseEvent) {
   postponeMenu.value = { top: Math.min(r.bottom + 4, window.innerHeight - 260), left: Math.max(8, Math.min(r.right - 264, window.innerWidth - 272)) }
 }
 function closePostpone() { postponeMenu.value = null }
+
+// ---- Свайпы пальцем: вправо — «Когда», влево — удалить
+const swipe = useSwipe({
+  enabled: () => !props.dense,
+  right: () => app.openPostponeSheet(props.task.id),
+  left: () => {
+    // у повтора нужно выбрать, что удалять, — это делает карточка
+    if (props.task.recurrence_id) app.openTask(props.task.id)
+    else if (window.confirm(`Удалить задачу «${props.task.title}»?`)) void app.removeTask(props.task.id)
+  },
+})
 </script>
 
 <template>
   <!-- Цвет приоритета — в style.css; у выполненных задач и при выключенном модуле его нет -->
   <div :class="app.showPriority && task.priority && !done ? ['task-pri', 'task-pri-' + task.priority] : undefined">
-  <div class="flex" :class="dense ? 'flex-col items-start gap-1 px-1.5 py-1.5' : 'items-center gap-3.5 px-4 py-3'">
+  <div class="relative overflow-hidden" v-on="swipe.on" @click.capture="swipe.click">
+  <div v-if="swipe.dx.value" class="absolute inset-0 flex items-center px-5 text-sm font-semibold text-white" :class="swipe.dx.value > 0 ? 'justify-start bg-accent' : 'justify-end bg-red-500'" aria-hidden="true">
+    {{ swipe.dx.value > 0 ? 'Когда' : 'Удалить' }}
+  </div>
+  <div class="relative flex touch-pan-y" :style="swipe.dx.value ? { transform: `translateX(${swipe.dx.value}px)`, background: 'rgb(var(--card))' } : undefined" :class="dense ? 'flex-col items-start gap-1 px-1.5 py-1.5' : 'items-center gap-3.5 px-4 py-3'">
     <span v-if="sortable && app.orderReady" data-drag-handle class="-ml-1 -mr-1.5 shrink-0 cursor-grab touch-none select-none px-1 text-base leading-none text-mute/70 hover:text-accent" role="button" aria-label="Перетащить задачу" title="Перетащи, чтобы изменить порядок">⋮⋮</span>
     <button class="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full border-[1.5px] transition"
-      :class="done ? 'check-done border-transparent bg-brand text-white' : 'border-[#C9C4D8] hover:border-accent'"
+      :class="done ? 'check-done border-transparent bg-brand text-white' : 'border-mute/40 hover:border-accent'"
       :aria-label="done ? 'Вернуть в работу' : 'Выполнено'" @click="app.toggleDone(task)">
       <svg v-if="done" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10" /></svg>
     </button>
@@ -66,6 +83,7 @@ function closePostpone() { postponeMenu.value = null }
         <button v-if="subs.length" type="button" class="font-medium hover:text-accent" :class="subs.every(s => s.done) && 'text-accent'" :aria-expanded="showSubs"
           :title="showSubs ? 'Скрыть подзадачи' : 'Показать подзадачи'" data-test="subtask-progress" @click="showSubs = !showSubs"><Icon name="checklist" :size="12" /> {{ subs.filter(s => s.done).length }}/{{ subs.length }}</button>
         <span v-if="task.start_time" class="font-medium text-ink/70">{{ hhmm(task.start_time) }}</span>
+        <span v-if="task.deadline && !done" class="inline-flex items-center gap-1" :class="task.deadline <= app.today && 'font-semibold text-red-600'" data-test="task-deadline"><Icon name="flag" :size="11" /> {{ shortDate(task.deadline) }}</span>
         <span v-if="sphere" class="inline-flex items-center gap-1">
           <span class="h-2 w-2 rounded-full" :style="{ background: sphere.color }"></span>{{ sphere.name }}
         </span>
@@ -91,6 +109,7 @@ function closePostpone() { postponeMenu.value = null }
       <svg v-if="isRunning" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2" /></svg>
       <svg v-else width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z" /></svg>
     </button>
+  </div>
   </div>
   <SubtaskList v-if="showSubs && subs.length" :task="task" compact />
   <Teleport to="body">

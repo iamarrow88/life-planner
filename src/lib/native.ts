@@ -4,6 +4,7 @@ import { computed, watch } from 'vue'
 import type { Router } from 'vue-router'
 import type { useApp } from '../stores/app'
 import { weekStart } from './time'
+import { quickAddOpen } from './quickAdd'
 
 /** true — запущено как приложение для телефона (Android), а не в браузере */
 export const isNative = Capacitor.isNativePlatform()
@@ -27,17 +28,23 @@ export async function initNative(app: ReturnType<typeof useApp>, router: Router)
   ])
 
   // светлая полоса сверху, тёмные значки — как фон приложения
-  StatusBar.setStyle({ style: Style.Light }).catch(() => {})
-  StatusBar.setBackgroundColor({ color: '#F6F5FA' }).catch(() => {})
+  // строка состояния — в тон теме телефона (Style.Dark — светлые значки на тёмном фоне)
+  const dark = window.matchMedia('(prefers-color-scheme: dark)')
+  const paintBar = () => {
+    StatusBar.setStyle({ style: dark.matches ? Style.Dark : Style.Light }).catch(() => {})
+    StatusBar.setBackgroundColor({ color: dark.matches ? '#14131B' : '#F6F5FA' }).catch(() => {})
+  }
+  paintBar(); dark.addEventListener('change', paintBar)
 
   // «Назад» на Android: сначала закрыть открытое окно, потом вернуться по истории, на главном экране — свернуть приложение
   App.addListener('backButton', ({ canGoBack }) => {
+    if (quickAddOpen.value) { quickAddOpen.value = false; return }
     if (app.postponeSheetId) return app.closePostponeSheet()
     if (app.editor) return app.closeEditor()
     if (app.detailId) return app.requestCloseTask()
     if (app.habitDetailId) return app.requestCloseHabit()
     if (app.searchQuery !== null) return app.closeSearch()
-    if (canGoBack && router.currentRoute.value.path !== '/today') return router.back()
+    if (canGoBack && router.currentRoute.value.path !== '/') return router.back()
     void App.minimizeApp()
   })
 

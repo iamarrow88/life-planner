@@ -23,7 +23,7 @@ export function dragSort(container: HTMLElement, getCb: () => ((ids: string[]) =
     d = { el, list, rects: list.map(x => x.getBoundingClientRect()), from: list.indexOf(el), to: list.indexOf(el), startY: e.clientY, handle, pointerId: e.pointerId, over: null }
     try { handle.setPointerCapture(e.pointerId) } catch { /* ничего страшного: события придут и без захвата */ }
     for (const x of list) x.style.transition = x === el ? 'none' : 'transform 150ms'
-    el.style.position = 'relative'; el.style.zIndex = '20'; el.style.background = '#fff'; el.style.boxShadow = '0 6px 18px rgba(0,0,0,.15)'
+    el.style.position = 'relative'; el.style.zIndex = '20'; el.style.background = 'rgb(var(--card))'; el.style.boxShadow = '0 6px 18px rgba(0,0,0,.15)'
     // строка едет за пальцем и иначе закрывала бы собой день, над которым её держат
     if (getDrop) el.style.pointerEvents = 'none'
     handle.addEventListener('pointermove', move as EventListener)

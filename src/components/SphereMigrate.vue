@@ -95,7 +95,7 @@ async function apply() {
       <h2 class="font-semibold">Перейти на 7 сфер жизни</h2>
       <p class="text-xs text-mute">Каждую свою сферу можно переименовать в одну из семи или сделать проектом внутри неё — задачи, привычки, цели и учтённое время сохранятся. Недостающие сферы создадутся сами.</p>
     </div>
-    <ul class="divide-y divide-line rounded-xl border border-line bg-white/60">
+    <ul class="divide-y divide-line rounded-xl border border-line bg-card/60">
       <li v-for="s in own" :key="s.id" class="flex flex-wrap items-center gap-2 px-3 py-2" data-test="migrate-row">
         <span class="h-2.5 w-2.5 shrink-0 rounded-full" :style="{ background: s.color }"></span>
         <span class="min-w-0 flex-1 truncate text-sm font-medium">{{ s.name }}</span>

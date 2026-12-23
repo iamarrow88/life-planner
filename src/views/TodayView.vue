@@ -173,6 +173,8 @@ const hrs = (m: number) => fmtMinutes(Math.round(m))
 const hours = Array.from({ length: 17 }, (_, i) => i + 6) // 6:00 … 22:00
 const timedOnDay = computed(() => planned.value.filter(t => t.due_date === selDay.value && t.start_time).sort(sortTasks))
 const untimedOnDay = computed(() => planned.value.filter(t => t.due_date === selDay.value && !t.start_time).sort(sortTasks))
+/** «Вечером» — отдельным блоком под остальными задачами дня */
+const isEvening = (t: Task) => app.eveningReady && !!t.evening && t.due_date === selDay.value
 /** «08:00–08:45», если задана оценка времени */
 const timeRange = (t: Task) => {
   const start = hhmm(t.start_time)
@@ -326,8 +328,8 @@ async function add() {
 
   <!-- Что показывать: всё / задачи / привычки; «Без даты» — отдельный список -->
   <div v-if="mode !== 'month'" class="mb-3 flex flex-wrap items-center gap-2">
-    <div v-if="isDay" class="flex rounded-xl border border-line bg-white/70 p-0.5 text-sm font-medium" role="group" aria-label="Что показывать" data-test="show-switch">
-      <button v-for="s in shows" :key="s.v" type="button" class="rounded-lg px-3 py-1.5" :class="show === s.v ? 'bg-white text-accent-deep shadow-[0_1px_4px_rgba(63,56,114,0.15)]' : 'text-mute'" :aria-pressed="show === s.v" @click="show = s.v">{{ s.label }}</button>
+    <div v-if="isDay" class="flex rounded-xl border border-line bg-card/70 p-0.5 text-sm font-medium" role="group" aria-label="Что показывать" data-test="show-switch">
+      <button v-for="s in shows" :key="s.v" type="button" class="rounded-lg px-3 py-1.5" :class="show === s.v ? 'bg-card text-accent-deep shadow-[0_1px_4px_rgba(63,56,114,0.15)]' : 'text-mute'" :aria-pressed="show === s.v" @click="show = s.v">{{ s.label }}</button>
     </div>
     <button type="button" class="chip ml-auto py-1.5 text-sm" :class="mode === 'nodate' && 'chip-on'" :aria-pressed="mode === 'nodate'" data-test="nodate-toggle" @click="mode = mode === 'nodate' ? dayMode : 'nodate'">Без даты</button>
   </div>
@@ -439,15 +441,21 @@ async function add() {
     </form>
     <TagBar v-model="taskFilter.tags" :scope="taskFilter" />
     <RecurrenceForm v-if="showRecForm" class="mb-3" v-bind="recurrenceDefaults()" @done="showRecForm = false" />
-    <div v-if="list.length" v-drag-sort-day="onTaskSort" class="card divide-y divide-line" data-test="task-list">
-      <div v-for="t in list" :key="t.id" :data-id="t.id">
+    <div v-if="list.some(t => !isEvening(t))" v-drag-sort-day="onTaskSort" class="card divide-y divide-line" data-test="task-list">
+      <div v-for="t in list.filter(x => !isEvening(x))" :key="t.id" :data-id="t.id">
         <TaskRow :task="t" sortable>
           <span v-if="t.due_date && t.due_date < selDay" class="shrink-0 text-xs text-amber-700">{{ shortDate(t.due_date) }}</span>
           <RouterLink v-else-if="t.status === 'inbox'" to="/inbox" class="shrink-0 text-xs text-mute hover:text-accent" title="Задача ещё не разобрана — лежит во «Входящих»" data-test="from-inbox">во входящих</RouterLink>
         </TaskRow>
       </div>
     </div>
-    <div v-else class="card p-8 text-center text-mute">Здесь пока ничего нет</div>
+    <div v-else-if="!list.length" class="card p-8 text-center text-mute">Здесь пока ничего нет</div>
+    <section v-if="list.some(isEvening)" class="mt-6" data-test="evening-block">
+      <h2 class="mb-2 flex items-center gap-2 border-b border-line px-1 pb-2 text-base font-bold"><span class="text-accent">☾</span>Вечером</h2>
+      <div v-drag-sort-day="onTaskSort" class="card divide-y divide-line">
+        <div v-for="t in list.filter(isEvening)" :key="t.id" :data-id="t.id"><TaskRow :task="t" sortable /></div>
+      </div>
+    </section>
 
     <DoneBlock :tasks="doneList" />
   </template>
@@ -470,12 +478,12 @@ async function add() {
       <template #day="{ d, inMonth }">
         <button type="button" :data-day="d"
           class="flex min-h-[4rem] flex-col items-center gap-0.5 rounded-xl px-0.5 pb-1 pt-1 text-sm transition hover:ring-2 hover:ring-accent/40"
-          :class="[!inMonth && d !== monthSel && 'opacity-35', d === app.today ? 'bg-accent-soft font-bold text-accent' : 'bg-white/70', d === monthSel && 'ring-2 ring-accent']"
+          :class="[!inMonth && d !== monthSel && 'opacity-35', d === app.today ? 'bg-accent-soft font-bold text-accent' : 'bg-card/70', d === monthSel && 'ring-2 ring-accent']"
           :aria-pressed="d === monthSel" :aria-label="longDate(d) + (summary.get(d)?.label ? ': ' + summary.get(d)!.label : '') + (app.overloadOn(d).length ? ', день перегружен' : '')" @click="pickDay(d)">
           <span class="leading-none">{{ Number(d.slice(8)) }}</span>
           <span class="flex flex-wrap justify-center gap-0.5">
             <span v-for="m in (summary.get(d)?.marks ?? []).slice(0, MAX_MARKS)" :key="m.key" :data-kind="m.kind"
-              class="grid h-[18px] min-w-[18px] place-items-center rounded-full border-[1.5px] bg-white px-[3px] text-[10px] font-semibold leading-none"
+              class="grid h-[18px] min-w-[18px] place-items-center rounded-full border-[1.5px] bg-card px-[3px] text-[10px] font-semibold leading-none"
               :class="[m.kind === 'done' && 'opacity-40', m.kind === 'virtual' && 'border-dashed']"
               :style="{ borderColor: m.color, color: m.color }" data-test="day-mark">{{ m.count }}</span>
             <span v-if="(summary.get(d)?.marks.length ?? 0) > MAX_MARKS" class="text-[10px] font-semibold leading-[18px] text-mute">+{{ summary.get(d)!.marks.length - MAX_MARKS }}</span>
@@ -522,10 +530,16 @@ async function add() {
   <!-- Сетка часов выбранного дня: сверху задачи без времени -->
   <template v-if="mode === 'grid' && show !== 'habits'">
     <DayTaskForm :day="selDay" :new-task-fields="newTaskFields" />
-    <div v-if="untimedOnDay.length" class="mb-3">
+    <div v-if="untimedOnDay.some(t => !isEvening(t))" class="mb-3">
       <div class="mb-1 text-xs font-semibold uppercase tracking-wide text-mute">Без времени</div>
       <div v-drag-sort-day="onTaskSort" class="card divide-y divide-line">
-        <TaskRow v-for="t in untimedOnDay" :key="t.id" :data-id="t.id" :task="t" sortable />
+        <TaskRow v-for="t in untimedOnDay.filter(x => !isEvening(x))" :key="t.id" :data-id="t.id" :task="t" sortable />
+      </div>
+    </div>
+    <div v-if="untimedOnDay.some(isEvening)" class="mb-3">
+      <div class="mb-1 text-xs font-semibold uppercase tracking-wide text-mute">☾ Вечером</div>
+      <div v-drag-sort-day="onTaskSort" class="card divide-y divide-line">
+        <TaskRow v-for="t in untimedOnDay.filter(isEvening)" :key="t.id" :data-id="t.id" :task="t" sortable />
       </div>
     </div>
     <!-- Сетка дня: строка на час; блоки от часа занимают несколько строк, пересекающиеся стоят рядом колонками.

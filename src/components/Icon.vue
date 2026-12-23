@@ -4,7 +4,7 @@
  * Цвет — от текста (currentColor), размер — size в пикселях. filled — залитая (например, ♥ в избранном).
  */
 withDefaults(defineProps<{
-  name: 'play' | 'stop' | 'timer' | 'repeat' | 'postpone' | 'edit' | 'heart' | 'note' | 'link' | 'print' | 'tag' | 'folder' | 'pill' | 'sparkle' | 'checklist' | 'lines'
+  name: 'play' | 'stop' | 'timer' | 'repeat' | 'postpone' | 'edit' | 'heart' | 'note' | 'link' | 'print' | 'tag' | 'folder' | 'pill' | 'sparkle' | 'checklist' | 'lines' | 'calendar' | 'flag' | 'more'
   size?: number; filled?: boolean
 }>(), { size: 16, filled: false })
 </script>
@@ -28,5 +28,8 @@ withDefaults(defineProps<{
     <path v-else-if="name === 'sparkle'" d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z" />
     <template v-else-if="name === 'checklist'"><rect x="3.5" y="3.5" width="17" height="17" rx="3" /><path d="M8 12l3 3 5-6" /></template>
     <path v-else-if="name === 'lines'" d="M5 7h14M5 12h14M5 17h9" />
+    <template v-else-if="name === 'calendar'"><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></template>
+    <template v-else-if="name === 'flag'"><path d="M5 21V4M5 4h13l-3 4.5 3 4.5H5" /></template>
+    <path v-else-if="name === 'more'" d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5" />
   </svg>
 </template>

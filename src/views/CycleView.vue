@@ -114,14 +114,14 @@ const linkPreview = computed(() => `${form.value.link_label.trim() || 'День 
           class="relative flex h-11 flex-col items-center justify-center rounded-xl text-sm transition hover:ring-2 hover:ring-accent/40"
           :class="[
             !inMonth && 'opacity-35',
-            app.cycleDayOf(d).period ? 'bg-rose-400 text-white' : 'bg-white/70',
+            app.cycleDayOf(d).period ? 'bg-rose-400 text-white' : 'bg-card/70',
             app.cycleDayOf(d).cycle_start && 'ring-2 ring-rose-700',
             d === app.today && 'font-bold underline underline-offset-2',
           ]"
           :aria-label="longDate(d)" @click="sel = d">
           {{ Number(d.slice(8)) }}
           <span v-if="app.pillCourseOn(d)" class="absolute right-0.5 top-0 text-[9px] leading-none" data-test="pill-mark"><Icon name="pill" :size="9" /></span>
-          <span v-if="app.cycleDayOf(d).note" class="absolute bottom-1 h-1.5 w-1.5 rounded-full" :class="app.cycleDayOf(d).period ? 'bg-white' : 'bg-accent'" data-test="note-mark"></span>
+          <span v-if="app.cycleDayOf(d).note" class="absolute bottom-1 h-1.5 w-1.5 rounded-full" :class="app.cycleDayOf(d).period ? 'bg-card' : 'bg-accent'" data-test="note-mark"></span>
         </button>
       </template>
     </MonthGrid>

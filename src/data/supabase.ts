@@ -56,7 +56,7 @@ const REC_BASE_COLS = 'id,title,note,sphere_id,project_id,start_time,estimate_mi
 // Пока патч не выполнен, колонку не читаем и не пишем — приложение работает без неё
 // google_event_id — только чтобы знать, связана ли задача с Google Календарём (есть, если выполнен planner_google.sql)
 // obsidian_link — ссылка на заметку, из которой задачу создал плагин Obsidian (planner_obsidian.sql); приложение её только читает
-const optional = { tags: true, budget: true, position: true, subtasks: true, postpones: true, priority: true, complexity: true, checklist_sync: true, google_event_id: true, obsidian_link: true }
+const optional = { tags: true, budget: true, position: true, subtasks: true, postpones: true, priority: true, complexity: true, checklist_sync: true, google_event_id: true, obsidian_link: true, deadline: true, evening: true, anytime: true }
 type Opt = keyof typeof optional
 const OPTS = Object.keys(optional) as Opt[]
 /** Настройка подзадач есть только у повторов. Имя не должно содержать другие ключи: отсутствующую колонку ищем по тексту ошибки */
@@ -180,7 +180,7 @@ export const supabaseRepo: Repo = {
       olderTaskSeconds(),
       c.from('spheres').select(SPHERE_COLS).is('archived_at', null).order('position').order('created_at'),
       c.from('spheres').select(SPHERE_COLS).not('archived_at', 'is', null).order('archived_at', { ascending: false }),
-      c.from('projects').select('id,sphere_id,name,status').order('position').order('created_at'),
+      c.from('projects').select('*').order('position').order('created_at'),
       allTasks(),
       c.from('habits').select(HABIT_COLS).is('archived_at', null).order('position').order('created_at'),
       c.from('habit_entries').select('habit_id,entry_date,value').eq('entry_date', today),
@@ -259,7 +259,7 @@ export const supabaseRepo: Repo = {
       tagCounts: tagCountsRes.error ? null : (tagCountsRes.data as Record<string, number> | null) ?? {},
       spheres: ok(spheres) as Sphere[], archivedSpheres: ok(archivedSpheres) as Sphere[], projects: ok(projects) as Project[], tasks: loaded, habits: ok(habits) as unknown as Habit[],
       habitEntries: ok(he) as HabitEntry[], timeEntries: ok(te) as TimeEntry[], taskSecondsBefore, recurrences: ok(recs) as unknown as Recurrence[],
-      tagsReady: optional.tags, budgetReady: optional.budget, orderReady: optional.position, subtasksReady: optional.subtasks, postponesReady: optional.postpones, priorityReady: optional.priority, complexityReady: optional.complexity, checklistSyncReady: optional.checklist_sync,
+      tagsReady: optional.tags, budgetReady: optional.budget, orderReady: optional.position, subtasksReady: optional.subtasks, postponesReady: optional.postpones, priorityReady: optional.priority, complexityReady: optional.complexity, checklistSyncReady: optional.checklist_sync, deadlineReady: optional.deadline, eveningReady: optional.evening, anytimeReady: optional.anytime,
       weekGoals: ok(goals) as WeekGoal[], reviews: ok(reviews) as WeeklyReview[],
       // если состояние привычек не пришло — считаем, что все запланированы на сегодня (список не должен пропасть)
       habitStatus: hs.error ? [] : (hs.data as HabitStatus[]),
@@ -300,6 +300,9 @@ export const supabaseRepo: Repo = {
       remind_before_minutes: t.start_time ? (t.remind_before_minutes ?? null) : null,
       ...(t.recurrence_id ? { recurrence_id: t.recurrence_id } : {}),
       ...optFields(t),
+      ...(optional.deadline && t.deadline ? { deadline: t.deadline } : {}),
+      ...(optional.evening && t.evening ? { evening: true } : {}),
+      ...(optional.anytime && t.anytime ? { anytime: true } : {}),
     }).select(TASK_COLS).single()) as unknown as Task
   },
   async updateTask(id, patch) {
@@ -317,6 +320,7 @@ export const supabaseRepo: Repo = {
   async addProject(sphereId, name) {
     return ok(await db().from('projects').insert({ sphere_id: sphereId, name }).select('id,sphere_id,name,status').single()) as Project
   },
+  async setProjectNote(id, note) { ok(await db().from('projects').update({ note }).eq('id', id)) },
   async renameProject(id, name) { ok(await db().from('projects').update({ name }).eq('id', id)) },
   async moveProject(id, sphereId) { ok(await db().from('projects').update({ sphere_id: sphereId }).eq('id', id)) },
   async sphereToProject(id, targetId) {

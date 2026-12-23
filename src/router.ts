@@ -5,13 +5,14 @@ import { MODULE_ROUTES } from './lib/modules'
 export const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
-    { path: '/', redirect: '/inbox' },
+    { path: '/', component: () => import('./views/HomeView.vue') },
     { path: '/login', component: () => import('./views/LoginView.vue'), meta: { public: true } },
     { path: '/inbox', component: () => import('./views/InboxView.vue') },
     { path: '/upcoming', component: () => import('./views/UpcomingView.vue') },
+    { path: '/anytime', component: () => import('./views/AnytimeView.vue') },
+    { path: '/projects/:id', component: () => import('./views/ProjectView.vue'), props: true },
     { path: '/someday', component: () => import('./views/SomedayView.vue') },
     { path: '/logbook', component: () => import('./views/LogbookView.vue') },
-    { path: '/menu', component: () => import('./views/MenuView.vue') },
     {
       path: '/today',
       // календарь цикла живёт внутри «Сегодня»: отдельной вкладки в меню у него нет
@@ -44,7 +45,7 @@ router.beforeEach(async to => {
   const app = useApp()
   if (!app.ready) await app.init()
   if (!to.meta.public && !app.user) return '/login'
-  if (to.path === '/login' && app.user) return '/inbox'
+  if (to.path === '/login' && app.user) return '/'
   // раздел выключенного модуля: возвращаем туда, откуда в него приходят
   const mod = MODULE_ROUTES[to.path.replace(/\/$/, '')]
   if (mod && !app.modOn(mod)) return mod === 'cycle' || mod === 'diary' ? '/today' : '/misc'

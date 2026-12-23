@@ -55,7 +55,7 @@ async function archive() {
           <button type="button" class="chip w-full justify-center py-2 text-sm" :class="open === 'all' && 'chip-on'" @click="toggle('all')">Перенести все…</button>
           <DestPicker v-if="open === 'all'" class="mt-2" :exclude="projectId" @pick="d => place('all', d)" />
         </div>
-        <ul class="divide-y divide-line rounded-2xl border border-line bg-white/70">
+        <ul class="divide-y divide-line rounded-2xl border border-line bg-card/70">
           <li v-for="t in tasks" :key="t.id" class="px-3 py-2.5" data-test="arch-task">
             <div class="break-words text-sm">{{ t.title }}</div>
             <button type="button" class="chip mt-1.5 max-w-full py-1 text-xs hover:chip-on" :class="open === t.id && 'chip-on'" :aria-label="'Куда перенести: ' + t.title" @click="toggle(t.id)">

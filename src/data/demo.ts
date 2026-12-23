@@ -172,7 +172,7 @@ export const demoRepo: Repo = {
   },
   async addTask(t) {
     const s = read()
-    const task: Task = { id: uid(), title: t.title, note: t.note ?? null, tags: t.tags ?? [], budget: t.budget ?? null, complexity: t.complexity ?? null, subtasks: t.subtasks ?? [], status: t.status, sphere_id: t.sphere_id ?? null, project_id: t.project_id ?? null,
+    const task: Task = { id: uid(), title: t.title, note: t.note ?? null, tags: t.tags ?? [], budget: t.budget ?? null, complexity: t.complexity ?? null, subtasks: t.subtasks ?? [], deadline: t.deadline ?? null, evening: !!t.evening, anytime: !!t.anytime, status: t.status, sphere_id: t.sphere_id ?? null, project_id: t.project_id ?? null,
       due_date: t.due_date ?? null, start_time: t.start_time ?? null, estimate_minutes: t.estimate_minutes ?? null,
       remind_before_minutes: t.start_time ? (t.remind_before_minutes ?? null) : null, recurrence_id: t.recurrence_id ?? null, done_at: null, updated_at: new Date().toISOString() }
     s.tasks.unshift(task); write(s); return task
@@ -215,6 +215,7 @@ export const demoRepo: Repo = {
     const s = read(); const p: Project = { id: uid(), sphere_id: sphereId, name }
     s.projects.push(p); write(s); return p
   },
+  async setProjectNote(id, note) { const s = read(); const p = s.projects.find(x => x.id === id); if (p) p.note = note; write(s) },
   async renameProject(id, name) { const s = read(); const p = s.projects.find(x => x.id === id); if (p) p.name = name; write(s) },
   async moveProject(id, sphereId) {
     const s = read(); const p = s.projects.find(x => x.id === id)

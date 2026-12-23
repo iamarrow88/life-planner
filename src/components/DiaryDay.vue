@@ -40,12 +40,12 @@ function toggleFav() { void app.saveJournal(props.day, { favorite: !entry.value?
         :aria-pressed="!!entry?.favorite" :aria-label="entry?.favorite ? 'Убрать отметку «важный день»' : 'Отметить как важный день'" data-test="diary-fav" @click="toggleFav">
         <svg width="18" height="18" viewBox="0 0 24 24" :fill="entry?.favorite ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20s-7-4.4-9.2-9A4.9 4.9 0 0 1 12 6.2 4.9 4.9 0 0 1 21.2 11C19 15.6 12 20 12 20z" /></svg>
       </button>
-      <div class="ml-auto flex items-center gap-1 rounded-full bg-white/70 px-2 py-1.5" role="group" aria-label="Настроение" data-test="diary-mood">
+      <div class="ml-auto flex items-center gap-1 rounded-full bg-card/70 px-2 py-1.5" role="group" aria-label="Настроение" data-test="diary-mood">
         <button v-for="(m, i) in MOODS" :key="i" type="button" class="h-3.5 w-3.5 rounded-full transition"
           :class="entry?.mood && i < entry.mood ? 'bg-accent' : 'bg-line hover:bg-accent/40'" :aria-pressed="entry?.mood === i + 1" :aria-label="'Настроение: ' + m" :title="m" @click="setMood(i + 1)"></button>
       </div>
     </div>
-    <AutoTextarea v-model="text" :min-rows="day === app.today ? 2 : 1" :maxlength="20000" :placeholder="prompt" class="!bg-white/60" data-test="diary-text"
+    <AutoTextarea v-model="text" :min-rows="day === app.today ? 2 : 1" :maxlength="20000" :placeholder="prompt" class="!bg-card/60" data-test="diary-text"
       @update:model-value="schedule" @focus="focused = true" @blur="focused = false; flush()" />
   </article>
 </template>

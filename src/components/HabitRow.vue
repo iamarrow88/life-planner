@@ -44,7 +44,7 @@ const pct = computed(() => Math.min(100, Math.round((value.value / target.value)
     <span v-if="sortable" data-drag-handle class="-ml-1 -mr-1.5 shrink-0 cursor-grab touch-none select-none px-1 text-base leading-none text-mute/70 hover:text-accent" role="button" aria-label="Перетащить привычку" title="Перетащи, чтобы изменить порядок">⋮⋮</span>
     <!-- Без таймера: одно нажатие -->
     <button v-if="habit.kind === 'plain'" class="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full border-[1.5px] transition"
-      :class="done ? 'check-done border-transparent bg-brand text-white' : 'border-[#C9C4D8] hover:border-accent'"
+      :class="done ? 'check-done border-transparent bg-brand text-white' : 'border-mute/40 hover:border-accent'"
       @click="app.bumpHabit(habit, done ? -1 : 1)">
       <svg v-if="done" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10" /></svg>
     </button>

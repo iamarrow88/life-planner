@@ -1,5 +1,5 @@
 <script setup lang="ts">
-defineProps<{ name: 'inbox' | 'today' | 'upcoming' | 'someday' | 'logbook' | 'spheres' | 'review' | 'wishes' | 'library' | 'movies' | 'shopping' | 'monthly' | 'misc' | 'more' | 'diary' }>()
+defineProps<{ name: 'inbox' | 'today' | 'upcoming' | 'someday' | 'logbook' | 'anytime' | 'spheres' | 'review' | 'wishes' | 'library' | 'movies' | 'shopping' | 'monthly' | 'misc' | 'more' | 'diary' }>()
 </script>
 <template>
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -17,6 +17,7 @@ defineProps<{ name: 'inbox' | 'today' | 'upcoming' | 'someday' | 'logbook' | 'sp
     <template v-else-if="name === 'shopping'"><path d="M3.5 4.5h2.2l2.1 10.2a1.6 1.6 0 0 0 1.6 1.3h7.7a1.6 1.6 0 0 0 1.6-1.2l1.6-6.3H6.6" /><circle cx="10" cy="19.5" r="1.3" /><circle cx="17" cy="19.5" r="1.3" /></template>
     <template v-else-if="name === 'monthly'"><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /><path d="M8.5 15l2.3 2.3 4.7-4.6" /></template>
     <template v-else-if="name === 'misc'"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" /></template>
+    <template v-else-if="name === 'anytime'"><path d="M12 3l9 5-9 5-9-5z" /><path d="M3 13l9 5 9-5" /></template>
     <template v-else><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></template>
   </svg>
 </template>

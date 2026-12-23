@@ -2,7 +2,9 @@
 import { computed, ref, watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import { useApp } from './stores/app'
-import NavIcon from './components/NavIcon.vue'
+import NavList from './components/NavList.vue'
+import QuickAddSheet from './components/QuickAddSheet.vue'
+import { quickAddOpen } from './lib/quickAdd'
 import TimerBar from './components/TimerBar.vue'
 import TimeEditor from './components/TimeEditor.vue'
 import LongTimerFix from './components/LongTimerFix.vue'
@@ -33,31 +35,11 @@ watch([() => route.query.task, () => app.ready, () => app.user], ([id]) => {
 void initNative(app, router)
 // сайт: убирать из шторки push-уведомления о том, что уже сделано
 if (!isNative) initWebNotificationCleanup(app, () => !!app.reviewFor(weekStart(app.today))?.completed_at)
-/** Главные списки: они же вкладки внизу на телефоне */
-const mainTabs = [
-  { to: '/inbox', label: 'Входящие', icon: 'inbox' },
-  { to: '/today', label: 'Сегодня', icon: 'today' },
-  { to: '/upcoming', label: 'Скоро', icon: 'upcoming' },
-  { to: '/someday', label: 'Когда-нибудь', icon: 'someday' },
-] as const
-/** Остальные разделы: на телефоне — на экране «Ещё», на компьютере — в боковом меню ниже главных списков */
-const moreTabs = computed(() => [
-  { to: '/logbook', label: 'Журнал', icon: 'logbook' },
-  { to: '/spheres', label: 'Сферы', icon: 'spheres' },
-  ...(app.modOn('diary') ? [{ to: '/diary', label: 'Дневник', icon: 'diary' as const }] : []),
-  { to: '/misc', label: 'Списки', icon: 'misc' },
-] as const)
-const phoneTabs = [...mainTabs, { to: '/menu', label: 'Ещё', icon: 'more' }] as const
-const MENU_PATHS = ['/menu', '/logbook', '/spheres', '/diary', '/misc', '/review', '/wishes', '/library', '/movies', '/shopping', '/monthly', '/more']
-const underMenu = computed(() => MENU_PATHS.some(p => route.path === p || route.path.startsWith(p + '/')))
-/** Подсвечена ли вкладка: на «Ещё» — любой из вложенных разделов */
-const isOn = (to: string) => (to === '/menu' ? underMenu.value : route.path === to || route.path.startsWith(to + '/'))
-/** Раздел без своей строки в боковом меню: подсвечиваем тот, откуда в него приходят */
-const sideOn = (to: string) => isOn(to) || (to === (app.modOn('diary') ? '/diary' : '/spheres') && route.path === '/review') || (to === '/misc' && ['/wishes', '/library', '/movies', '/shopping', '/monthly'].includes(route.path))
 const showShell = computed(() => !!app.user && route.path !== '/login')
-const badge = computed(() => app.inbox.length + app.staleDeferred.length)
 /** Прокручиваемая часть экрана: на ней работает «потяни вниз — обновится» */
 const mainEl = ref<HTMLElement | null>(null)
+/** «Назад» в шапке на телефоне: на предыдущий экран, а если его нет (открыли по ссылке) — на главный список */
+const goBack = () => (window.history.state?.back ? router.back() : void router.push('/'))
 async function logout() { await app.signOut(); router.push('/login') }
 </script>
 
@@ -66,26 +48,13 @@ async function logout() { await app.signOut(); router.push('/login') }
   <RouterView v-else-if="!showShell" />
   <div v-else class="flex h-full flex-col md:flex-row">
     <!-- Боковое меню на ПК -->
-    <aside class="glass m-3 mr-0 hidden w-60 shrink-0 flex-col rounded-[1.75rem] p-4 md:flex">
-      <div class="mb-6 flex items-center gap-2 px-2 text-lg font-bold text-accent-deep">
+    <aside class="glass m-3 mr-0 hidden w-72 shrink-0 flex-col rounded-[1.75rem] p-3 md:flex">
+      <div class="mb-4 flex items-center gap-2 px-2 text-lg font-bold text-accent-deep">
         <img :src="logo" alt="" class="h-8 w-8" /> KolaApp
       </div>
-      <nav class="flex flex-col gap-1">
-        <RouterLink v-for="t in mainTabs" :key="t.to" :to="t.to"
-          class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium transition"
-          :class="sideOn(t.to) ? 'bg-accent-soft text-accent' : 'text-mute hover:bg-accent-soft'">
-          <NavIcon :name="t.icon" />
-          <span class="flex-1">{{ t.label }}</span>
-          <span v-if="t.to === '/inbox' && badge" class="rounded-full bg-brand px-2 text-xs font-semibold text-white">{{ badge }}</span>
-        </RouterLink>
-        <div class="my-2 border-t border-line"></div>
-        <RouterLink v-for="t in moreTabs" :key="t.to" :to="t.to"
-          class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium transition"
-          :class="sideOn(t.to) ? 'bg-accent-soft text-accent' : 'text-mute hover:bg-accent-soft'">
-          <NavIcon :name="t.icon" />
-          <span class="flex-1">{{ t.label }}</span>
-        </RouterLink>
-      </nav>
+      <button class="btn-primary mb-3 w-full" data-test="side-add" @click="quickAddOpen = true">+ Новая задача</button>
+      <button type="button" class="mb-3 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-line text-sm text-mute" @click="app.openSearch('')">Найти что угодно</button>
+      <div class="-mx-1 min-h-0 flex-1 overflow-y-auto px-1"><NavList /></div>
       <RouterLink to="/more" class="mt-auto flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium text-mute hover:bg-accent-soft" active-class="!bg-accent-soft !text-accent" data-test="side-settings">
         <NavIcon name="more" /> Настройки
       </RouterLink>
@@ -98,13 +67,18 @@ async function logout() { await app.signOut(); router.push('/login') }
 
     <main ref="mainEl" class="relative min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
       <PullToRefresh :target="mainEl" />
+      <div v-if="route.path !== '/'" class="sticky top-0 z-10 flex h-12 items-center bg-bg/90 px-2 backdrop-blur md:hidden">
+        <button type="button" class="flex items-center gap-1 rounded-xl px-2 py-1.5 text-[17px] font-medium text-accent" data-test="back" @click="goBack">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7" /></svg>Назад
+        </button>
+      </div>
       <TimerBar />
       <div v-if="repo.mode === 'demo'" class="bg-amber-50 px-4 py-2 text-xs text-amber-900">
         <b>Демо-режим:</b> данные хранятся только в этом браузере, входа и регистрации нет.
         <template v-if="supabaseProblems.length"><br />Supabase не подключён: <b>{{ supabaseProblems.join('; ') }}</b>. Проверь файл <code>.env</code> (рядом с package.json) и перезапусти <code>npm run dev</code>.</template>
         <template v-else> Подключи Supabase — см. README.</template>
       </div>
-      <div class="mx-auto w-full max-w-3xl px-4 pb-28 pt-5 md:px-8 md:pb-10 md:pt-8">
+      <div class="mx-auto w-full max-w-3xl px-4 pb-28 pt-5 md:px-8 md:pb-10 md:pt-8" :class="route.path === '/' && '!pt-3'">
         <div v-if="app.error" class="mb-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{{ app.error }}</div>
         <RouterView />
       </div>
@@ -118,15 +92,6 @@ async function logout() { await app.signOut(); router.push('/login') }
     <TimeEditor />
     <LongTimerFix />
 
-    <!-- Нижняя панель на телефоне -->
-    <nav class="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-20 flex gap-0.5 rounded-[1.75rem] glass p-1 md:hidden">
-      <RouterLink v-for="t in phoneTabs" :key="t.to" :to="t.to"
-        class="relative flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-3xl py-1.5 text-[11px] font-medium transition"
-        :class="isOn(t.to) ? 'bg-accent-soft text-accent' : 'text-mute'">
-        <NavIcon :name="t.icon" />
-        <span class="max-w-full truncate px-0.5" :class="t.to === '/someday' && 'text-[10px] tracking-tight'">{{ t.label }}</span>
-        <span v-if="t.to === '/inbox' && badge" class="absolute right-[18%] top-0.5 rounded-full bg-brand px-1.5 text-[10px] font-semibold text-white">{{ badge }}</span>
-      </RouterLink>
-    </nav>
+    <QuickAddSheet />
   </div>
 </template>

@@ -2,7 +2,7 @@
 import NavIcon from './NavIcon.vue'
 
 /** Заголовок экрана-списка: значок на градиенте, крупное название и мелкая подпись справа от значка */
-defineProps<{ title: string; icon: 'inbox' | 'today' | 'upcoming' | 'someday' | 'logbook' | 'spheres' | 'misc' | 'more'; subtitle?: string }>()
+defineProps<{ title: string; icon: 'inbox' | 'today' | 'upcoming' | 'someday' | 'logbook' | 'anytime' | 'spheres' | 'misc' | 'more'; subtitle?: string }>()
 </script>
 
 <template>
