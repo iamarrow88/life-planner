@@ -3,12 +3,9 @@ import { computed } from 'vue'
 import { useApp } from '../stores/app'
 import type { Habit } from '../types'
 import { entrySeconds, hhmm, shortDate } from '../lib/time'
-import { describeHabit } from '../lib/habitSchedule'
-import Icon from './Icon.vue'
 
 const props = defineProps<{ habit: Habit; sortable?: boolean }>()
 const app = useApp()
-const sphere = computed(() => app.sphereById(props.habit.sphere_id))
 const target = computed(() => props.habit.target_value ?? 1)
 
 const timerMinutes = computed(() => {
@@ -34,47 +31,41 @@ const note = computed(() => {
   return ''
 })
 const late = computed(() => status.value.scheduled && !!note.value)
-const custom = computed(() => (props.habit.freq ?? 'day') !== 'day' || (props.habit.interval_n ?? 1) > 1 || props.habit.mode === 'after_completion')
-const pct = computed(() => Math.min(100, Math.round((value.value / target.value) * 100)))
+/** Нажатие на квадратик: отметить, прибавить раз или запустить таймер */
+function tap() {
+  const h = props.habit
+  if (h.kind === 'timer') void (isRunning.value ? app.stopTimer() : app.startTimer({ habit_id: h.id }))
+  else void app.bumpHabit(h, done.value ? -1 : 1)
+}
+const tapLabel = computed(() => {
+  if (props.habit.kind === 'timer') return isRunning.value ? 'Остановить таймер' : 'Запустить таймер'
+  if (done.value) return 'Снять отметку'
+  return props.habit.kind === 'counter' ? 'Отметить ещё раз' : 'Выполнено'
+})
 </script>
 
+<!-- Строка привычки выглядит как строка задачи: квадратик, название и мелкая подпись; остальное — в карточке -->
 <template>
-  <div class="flex items-center gap-3.5 px-4 py-3">
-    <!-- Ручка: за неё привычку перетаскивают, меняя порядок -->
-    <span v-if="sortable" data-drag-handle class="-ml-1 -mr-1.5 shrink-0 cursor-grab touch-none select-none px-1 text-base leading-none text-mute/70 hover:text-accent" role="button" aria-label="Перетащить привычку" title="Перетащи, чтобы изменить порядок">⋮⋮</span>
-    <!-- Без таймера: одно нажатие -->
-    <button v-if="habit.kind === 'plain'" class="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full border-[1.5px] transition"
-      :class="done ? 'check-done border-transparent bg-brand text-white' : 'border-mute/40 hover:border-accent'"
-      @click="app.bumpHabit(habit, done ? -1 : 1)">
-      <svg v-if="done" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10" /></svg>
-    </button>
-    <span v-else class="grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold"
-      :class="done ? 'bg-brand text-white' : 'bg-accent-soft text-accent'"><template v-if="done">✓</template><Icon v-else-if="habit.kind === 'timer'" name="timer" :size="13" /><template v-else>#</template></span>
-
-    <div class="min-w-0 flex-1">
-      <button type="button" class="block max-w-full truncate text-left text-base" :class="done && 'text-mute line-through'" title="Редактировать привычку" :aria-label="'Редактировать привычку: ' + habit.name" @click="app.openHabit(habit.id)">{{ habit.name }}</button>
-      <div class="mt-0.5 flex items-center gap-2 text-xs text-mute">
-        <span v-if="sphere" class="inline-flex items-center gap-1"><span class="h-2 w-2 rounded-full" :style="{ background: sphere.color }"></span>{{ sphere.name }}</span>
-        <span v-if="habit.remind_at" data-test="habit-time">{{ hhmm(habit.remind_at) }}</span>
-        <span v-if="custom" data-test="habit-repeat"><Icon name="repeat" :size="12" /> {{ describeHabit(habit) }}</span>
-        <span v-if="note" :class="late && 'text-amber-700'" data-test="habit-note">{{ note }}</span>
-        <span v-if="habit.kind === 'counter'">{{ value }} / {{ target }}</span>
-        <span v-else-if="habit.kind === 'timer'">{{ value }} / {{ target }} мин</span>
-      </div>
-      <div v-if="habit.kind !== 'plain'" class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line">
-        <div class="h-full rounded-full transition-all" :style="{ width: pct + '%', background: sphere?.color ?? '#7C5CE6' }"></div>
-      </div>
+  <div class="task-row" :data-long-press="sortable || undefined">
+    <div class="task-row-body flex items-start gap-3.5 px-4 py-2.5">
+      <button type="button" class="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-md border-[1.5px] transition"
+        :class="isRunning ? 'border-transparent bg-brand text-white' : done ? 'check-done border-transparent bg-brand text-white' : habit.kind === 'plain' ? 'border-mute/50 hover:border-accent' : 'border-mute/50 text-accent hover:border-accent'"
+        :aria-label="tapLabel + ': ' + habit.name" data-test="habit-check" @click="tap">
+        <svg v-if="isRunning" width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="18" height="18" rx="3" /></svg>
+        <svg v-else-if="done" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10" /></svg>
+        <svg v-else-if="habit.kind === 'timer'" width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><path d="M6 3v18l15-9z" /></svg>
+        <svg v-else-if="habit.kind === 'counter'" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M12 4v16M4 12h16" /></svg>
+      </button>
+      <button type="button" class="min-w-0 flex-1 text-left" :aria-label="'Редактировать привычку: ' + habit.name" @click="app.openHabit(habit.id)">
+        <span class="block text-base leading-snug [overflow-wrap:anywhere]" :class="done && 'text-mute line-through'">{{ habit.name }}</span>
+        <span v-if="habit.kind !== 'plain' || habit.remind_at || note" class="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-mute">
+          <span v-if="habit.remind_at" data-test="habit-time">{{ hhmm(habit.remind_at) }}</span>
+          <span v-if="habit.kind === 'counter'">{{ value }} / {{ target }}</span>
+          <span v-else-if="habit.kind === 'timer'" class="tabular-nums" :class="isRunning && 'font-semibold text-accent'">{{ value }} / {{ target }} мин</span>
+          <span v-if="note" :class="late && 'text-amber-700'" data-test="habit-note">{{ note }}</span>
+        </span>
+      </button>
+      <button v-if="habit.kind === 'counter' && value > 0 && !done" type="button" class="-my-1 grid h-8 w-8 shrink-0 place-items-center rounded-full text-lg text-mute hover:bg-accent-soft hover:text-accent" :aria-label="'Убавить: ' + habit.name" @click="app.bumpHabit(habit, -1)">−</button>
     </div>
-
-    <div v-if="habit.kind === 'counter'" class="flex items-center gap-1">
-      <button class="grid h-8 w-8 place-items-center rounded-full bg-accent-soft text-lg text-accent disabled:opacity-40" :disabled="value <= 0" @click="app.bumpHabit(habit, -1)">−</button>
-      <button class="grid h-8 w-8 place-items-center rounded-full bg-accent-soft text-lg text-accent-deep hover:brightness-95 disabled:opacity-40" :disabled="done" aria-label="Отметить ещё раз" @click="app.bumpHabit(habit, 1)">+</button>
-    </div>
-    <button v-else-if="habit.kind === 'timer'" class="grid h-9 w-9 shrink-0 place-items-center rounded-full transition"
-      :class="isRunning ? 'bg-brand text-white' : 'bg-accent-soft text-accent'"
-      @click="isRunning ? app.stopTimer() : app.startTimer({ habit_id: habit.id })">
-      <svg v-if="isRunning" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2" /></svg>
-      <svg v-else width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z" /></svg>
-    </button>
   </div>
 </template>

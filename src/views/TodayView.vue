@@ -296,14 +296,14 @@ useAddContext(() => ({ date: mode.value === 'month' ? monthSel.value : selDay.va
   <section v-if="isDay && selDay !== app.today && dayHabitList.length" class="mb-4" data-test="day-habits">
     <div class="mb-1 text-xs font-semibold uppercase tracking-wide text-mute">Привычки за день</div>
     <div class="card divide-y divide-line">
-      <div v-for="x in dayHabitList" :key="x.h.id" class="flex items-center gap-3 px-3 py-2.5" data-test="day-habit">
-        <button v-if="x.h.kind === 'plain' && selDay < app.today" type="button" class="grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 text-xs font-bold transition"
-          :class="x.d.done ? 'border-success bg-success text-white' : 'border-line hover:border-accent'" :aria-label="(x.d.done ? 'Снять отметку: ' : 'Отметить: ') + x.h.name"
+      <div v-for="x in dayHabitList" :key="x.h.id" class="task-row task-row-body flex items-center gap-3.5 px-4 py-2.5" data-test="day-habit">
+        <button v-if="x.h.kind === 'plain' && selDay < app.today" type="button" class="grid h-5 w-5 shrink-0 place-items-center rounded-md border-[1.5px] text-xs font-bold transition"
+          :class="x.d.done ? 'border-transparent bg-brand text-white' : 'border-mute/50 hover:border-accent'" :aria-label="(x.d.done ? 'Снять отметку: ' : 'Отметить: ') + x.h.name"
           data-test="day-habit-toggle" @click="toggleDayHabit(x.h, x.d)">{{ x.d.done ? '✓' : '' }}</button>
-        <span v-else class="grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold" :class="x.d.done ? 'bg-success text-white' : 'bg-accent-soft text-accent'"><template v-if="x.d.done">✓</template><Icon v-else-if="x.h.kind === 'timer'" name="timer" :size="13" /><template v-else>#</template></span>
+        <span v-else class="grid h-5 w-5 shrink-0 place-items-center rounded-md border-[1.5px] text-xs font-bold" :class="x.d.done ? 'border-transparent bg-brand text-white' : 'border-mute/30'"><template v-if="x.d.done">✓</template></span>
         <div class="min-w-0 flex-1">
-          <div class="truncate text-[15px]">{{ x.h.name }}</div>
-          <div class="text-xs text-mute"><span v-if="app.sphereById(x.h.sphere_id)" class="mr-1.5 inline-flex items-center gap-1"><span class="h-2 w-2 rounded-full" :style="{ background: app.sphereById(x.h.sphere_id)?.color }"></span>{{ app.sphereById(x.h.sphere_id)?.name }}</span>{{ habitValueText(x.h, x.d) }}</div>
+          <div class="text-base leading-snug [overflow-wrap:anywhere]">{{ x.h.name }}</div>
+          <div class="text-xs text-mute">{{ habitValueText(x.h, x.d) }}</div>
         </div>
       </div>
     </div>
@@ -313,6 +313,7 @@ useAddContext(() => ({ date: mode.value === 'month' ? monthSel.value : selDay.va
   <template v-if="mode === 'list'">
     <section v-for="b in blocks" :key="String(b.evening)" :class="b.evening && 'mt-6'" :data-test="b.evening ? 'evening-block' : undefined">
       <h2 v-if="b.evening" class="mb-2 flex items-center gap-2 border-b border-line px-1 pb-2 text-base font-bold"><span class="text-accent">☾</span>Вечером</h2>
+      <h2 v-else class="mb-2 text-sm font-semibold uppercase tracking-wide text-mute">Задачи</h2>
       <div class="card divide-y divide-line" data-test="task-list">
         <!-- свой порядок есть только у задач без времени -->
         <div v-if="b.tasks.some(t => !t.start_time)" v-drag-sort-day="onTaskSort" class="divide-y divide-line">
