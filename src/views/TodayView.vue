@@ -9,10 +9,9 @@ import DayOverload from '../components/DayOverload.vue'
 import DoneBlock from '../components/DoneBlock.vue'
 import PillCheck from '../components/PillCheck.vue'
 import MonthGrid from '../components/MonthGrid.vue'
-import { GENERATED_DAYS, OVERDUE_COLOR, fmtLoad, monthSummary } from '../lib/monthMarks'
+import { GENERATED_DAYS, fmtLoad, monthSummary } from '../lib/monthMarks'
 import { matches } from '../lib/recurrence'
 import { budgetSum, fmtMoney } from '../lib/budget'
-import { dragToDay } from '../lib/dragToDay'
 import { dragSort } from '../lib/dragSort'
 import { byPosition } from '../lib/taskOrder'
 import { emptyCollapse, nextCollapse, splitHabits, type CollapseState } from '../lib/habitCollapse'
@@ -55,13 +54,13 @@ function toggleMonth() {
 function openDay(d: string) { selDay.value = d; mode.value = 'list' }
 // ---- Выбранный день месяца: его задачи под сеткой, их можно перетащить на другой день
 const monthSel = ref(app.today)
+/** День, чьи привычки и задачи показаны: под календарём — выбранный в месяце */
+const shownDay = computed(() => (mode.value === 'month' ? monthSel.value : selDay.value))
 /** Первое нажатие выбирает день, повторное — открывает его */
 function pickDay(d: string) { moveMsg.value = ''; if (monthSel.value === d) openDay(d); else monthSel.value = d }
-const selTasks = computed(() => planned.value.filter(t => t.due_date === monthSel.value).sort(sortTasks))
 /** Дела по повторам, которые на этот день ещё не созданы (дальше 30 дней) — перетащить их нельзя */
 const selVirtual = computed(() => monthSel.value <= addDays(app.today, GENERATED_DAYS) ? [] : app.data.recurrences
-  .filter(r => r.mode === 'schedule' && matches(r, monthSel.value) && !selTasks.value.some(t => t.recurrence_id === r.id)))
-const monthGrid = ref<{ shift(n: number): void } | null>(null)
+  .filter(r => r.mode === 'schedule' && matches(r, monthSel.value) && !app.data.tasks.some(t => t.due_date === monthSel.value && t.recurrence_id === r.id)))
 const moveMsg = ref('')
 async function moveTask(id: string, day: string) {
   const t = app.data.tasks.find(x => x.id === id)
@@ -73,17 +72,16 @@ async function moveTask(id: string, day: string) {
   await app.updateTask(id, { due_date: day, ...(t.status === 'inbox' ? { status: 'planned' as const } : {}) })
   if (!app.error) { moveMsg.value = `«${t.title}» → ${shortDate(day)}`; monthSel.value = day }
 }
-const vDragToDay: Directive<HTMLElement & { _dd?: () => void }> = {
-  mounted(el) { el._dd = dragToDay(el, () => ({ drop: moveTask, shiftMonth: n => monthGrid.value?.shift(n) })) },
-  unmounted(el) { el._dd?.() },
-}
 /** Дни вокруг месяца с запасом: сетка начинается не раньше чем за 6 дней до 1-го и занимает не больше 6 недель */
 const monthDays = computed(() => Array.from({ length: 49 }, (_, i) => addDays(calMonth.value + '-01', i - 7)))
 /** Первый день, который видно: старые выполненные задачи до него подгружаются */
 const shownFrom = computed(() => (mode.value === 'month' ? monthDays.value[0] : [weekStart(selDay.value), app.today].sort()[0]))
 watch([shownFrom, () => app.tasksFrom], ([d]) => { void app.ensureTasksFrom(d) }, { immediate: true })
 const summary = computed(() => monthSummary(monthDays.value, app.today, app.data.tasks, app.data.recurrences, app.spheres))
-const MAX_MARKS = 3
+/** В клетке месяца только число задач и время по оценкам, без деления по сферам */
+const dayCount = (d: string) => summary.value.get(d)?.marks.reduce((n, m) => n + m.count, 0) ?? 0
+const dayMinutes = (d: string) => summary.value.get(d)?.minutes ?? 0
+const dayLabel = (d: string) => [longDate(d), dayCount(d) ? `задач: ${dayCount(d)}` : '', dayMinutes(d) ? `≈ ${fmtLoad(dayMinutes(d))}` : ''].filter(Boolean).join(', ')
 
 /** Бюджет за месяц (текущий — до конца); виден только в виде «месяц» */
 const budgetPeriod = computed((): { range: { from: string; to: string }; label: string } => {
@@ -101,25 +99,19 @@ const reviewDone = computed(() => !!app.currentReview?.completed_at)
 const planned = computed(() => app.data.tasks.filter(t => t.status !== 'inbox'))
 /** Невыполненные: выполненные уезжают в блок «Выполнено» внизу */
 const pending = computed(() => planned.value.filter(t => t.status !== 'done'))
-/** Внутри дня — свой порядок (перетаскиванием), а задачи, которые не двигали, — по времени начала */
-const sortTasks = (a: Task, b: Task) =>
-  Number(a.status === 'done') - Number(b.status === 'done') ||
-  (a.due_date ?? '').localeCompare(b.due_date ?? '') ||
-  byPosition(a, b) ||
-  (a.start_time ?? '99').localeCompare(b.start_time ?? '99')
 /** Перетащили задачу в списке — запоминаем новый порядок */
 const onTaskSort = (ids: string[]) => { void app.reorderTasks(ids) }
 
 /** Задачи дня (на сегодня — ещё и просроченные): сначала без времени в своём порядке, затем по дате и времени начала */
 const list = computed(() => {
-  const d = selDay.value
+  const d = shownDay.value
   return pending.value.filter(x => x.due_date === d || (d === app.today && !!x.due_date && x.due_date < d))
     .sort((a, b) => Number(!!a.start_time) - Number(!!b.start_time) ||
       (a.due_date ?? '').localeCompare(b.due_date ?? '') ||
       (a.start_time ? a.start_time.localeCompare(b.start_time ?? '') : byPosition(a, b)))
 })
 /** «Вечером» — отдельным блоком под остальными задачами дня */
-const isEvening = (t: Task) => app.eveningReady && !!t.evening && t.due_date === selDay.value
+const isEvening = (t: Task) => app.eveningReady && !!t.evening && t.due_date === shownDay.value
 const blocks = computed(() => [
   { evening: false, tasks: list.value.filter(t => !isEvening(t)) },
   { evening: true, tasks: list.value.filter(isEvening) },
@@ -127,16 +119,9 @@ const blocks = computed(() => [
 /** Выполненные задачи дня («Сегодня» — ещё и просроченные, закрытые сегодня) */
 const doneList = computed(() => planned.value.filter(x => {
   if (x.status !== 'done') return false
-  const d = selDay.value
+  const d = shownDay.value
   return x.due_date === d || (d === app.today && !!x.due_date && x.due_date < d && !!x.done_at && dayOf(x.done_at) === d)
 }))
-/** «08:00–08:45», если задана оценка времени */
-const timeRange = (t: Task) => {
-  const start = hhmm(t.start_time)
-  if (!t.estimate_minutes) return start
-  const end = Number(start.slice(0, 2)) * 60 + Number(start.slice(3)) + t.estimate_minutes
-  return `${start}–${String(Math.floor(end / 60) % 24).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`
-}
 const habits = computed(() => app.dueHabits)
 
 // ---- Сворачивание привычек (если их больше 4): выполненные прячутся, их место занимают невыполненные
@@ -173,12 +158,14 @@ const vDragSort: Directive<HTMLElement & { _ds?: () => void; _cb?: (ids: string[
   updated(el, b) { el._cb = b.value },
   unmounted(el) { el._ds?.() },
 }
-/** v-drag-sort-day: то же, но задачу можно отпустить над днём полосы недели — она переедет на этот день */
+/** v-drag-sort-day: то же, но задачу можно отпустить над днём полосы недели или календаря — она переедет на этот день */
 const vDragSortDay: Directive<HTMLElement & { _ds?: () => void; _cb?: (ids: string[]) => void }, (ids: string[]) => void> = {
-  mounted(el, b) { el._cb = b.value; el._ds = dragSort(el, () => el._cb, () => dropOnDay) },
+  mounted(el, b) { el._cb = b.value; el._ds = dragSort(el, () => el._cb, () => (mode.value === 'month' ? moveTask : dropOnDay)) },
   updated(el, b) { el._cb = b.value },
   unmounted(el) { el._ds?.() },
 }
+/** У задач со временем порядок задаёт время: их можно только перенести на другой день */
+const keepOrder = () => {}
 /** Задачу отпустили над днём полосы. На более поздний день — это перенос (попадает в историю переносов), на более ранний или из «без даты» — просто новая дата */
 async function dropOnDay(id: string, day: string) {
   const t = app.data.tasks.find(x => x.id === id)
@@ -202,17 +189,17 @@ const dayHabitList = computed(() => dayHabits.value
   .flatMap(d => { const h = app.data.habits.find(x => x.id === d.habit_id); return h ? [{ h, d }] : [] }))
 let dayReq = 0
 async function loadDayHabits() {
-  if (!isDay.value || selDay.value === app.today) { dayHabits.value = []; return }
-  const req = ++dayReq, day = selDay.value
+  if (shownDay.value === app.today) { dayHabits.value = []; return }
+  const req = ++dayReq, day = shownDay.value
   const r = await app.habitDays(day, day)
   if (req === dayReq) dayHabits.value = r ?? []
 }
-watch([mode, selDay], loadDayHabits)
+watch(shownDay, loadDayHabits, { immediate: true })
 watch(() => app.data.timeEntries, loadDayHabits)   // после правки времени данные перезагружаются
 const habitValueText = (h: Habit, d: HabitDay) => (h.kind === 'plain' ? (d.done ? 'сделано' : 'не сделано') : h.kind === 'timer' ? `${d.value} / ${d.target} мин` : `${d.value} / ${d.target}`)
 /** Отметка привычки без таймера за прошедший день (например, вечерняя таблетка, отмеченная после полуночи) */
 async function toggleDayHabit(h: Habit, d: HabitDay) {
-  if (await app.bumpHabit(h, d.done ? -1 : 1, selDay.value)) await loadDayHabits()
+  if (await app.bumpHabit(h, d.done ? -1 : 1, shownDay.value)) await loadDayHabits()
 }
 
 // ---- Строка цикла: «День цикла N» (ведёт в календарь) и «Отметить М»
@@ -278,8 +265,43 @@ useAddContext(() => ({ date: mode.value === 'month' ? monthSel.value : selDay.va
     <span class="text-accent">›</span>
   </RouterLink>
 
+  <template v-if="mode === 'month'">
+    <div v-if="hasBudget" class="mb-3 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-xl bg-accent-soft px-3 py-2 text-sm" data-test="budget-sum">
+      <span class="text-mute">Бюджет {{ budgetPeriod.label }}:</span>
+      <span class="font-semibold text-accent">{{ fmtMoney(budget!.total) }}</span>
+      <span v-if="budget!.left !== budget!.total" class="text-xs text-mute">осталось {{ fmtMoney(budget!.left) }}</span>
+      <span v-if="budget!.overdue" class="text-xs text-amber-700">· ещё просрочено {{ fmtMoney(budget!.overdue) }}</span>
+    </div>
+  <!-- Месяц: число задач и время на каждый день; повторное нажатие на день открывает его -->
+    <MonthGrid v-model="calMonth" :today="app.today" data-test="task-month">
+      <template #day="{ d, inMonth }">
+        <button type="button" :data-day="d"
+          class="flex min-h-[4rem] flex-col items-center gap-0.5 rounded-xl px-0.5 pb-1 pt-1 text-sm transition hover:ring-2 hover:ring-accent/40"
+          :class="[!inMonth && d !== monthSel && 'opacity-35', d === app.today ? 'bg-accent-soft font-bold text-accent' : 'bg-card/70', d === monthSel && 'ring-2 ring-accent']"
+          :aria-pressed="d === monthSel" :aria-label="dayLabel(d)" @click="pickDay(d)">
+          <span class="leading-none">{{ Number(d.slice(8)) }}</span>
+          <span v-if="dayCount(d)" class="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-line px-1 text-[11px] font-semibold leading-none text-ink" data-test="day-count">{{ dayCount(d) }}</span>
+          <span v-if="dayMinutes(d)" class="text-[10px] font-normal leading-none text-mute" data-test="day-load">{{ fmtLoad(dayMinutes(d)) }}</span>
+        </button>
+      </template>
+    </MonthGrid>
+
+    <!-- Выбранный день: ниже те же привычки и задачи, что и без календаря -->
+    <section class="mb-3 mt-4" data-test="month-day">
+      <div class="mb-1.5 flex items-center justify-between gap-2">
+        <h2 class="text-sm font-semibold first-letter:uppercase">{{ longDate(monthSel) }}</h2>
+        <button type="button" class="text-sm font-semibold text-accent" data-test="month-open-day" @click="openDay(monthSel)">Открыть день ›</button>
+      </div>
+      <p v-if="moveMsg" class="mb-1.5 text-xs text-accent" data-test="move-msg">{{ moveMsg }}</p>
+      <DayOverload :day="monthSel" />
+      <ul v-if="selVirtual.length" class="mt-1.5 space-y-1 text-sm text-mute" data-test="month-day-virtual">
+        <li v-for="r in selVirtual" :key="r.id"><Icon name="repeat" :size="12" /> {{ r.title }} <span class="text-xs">— по повтору, задача появится ближе к дате</span></li>
+      </ul>
+    </section>
+  </template>
+
   <!-- Привычки на сегодня -->
-  <section v-if="isDay && selDay === app.today && habits.length" class="mb-6">
+  <section v-if="shownDay === app.today && habits.length" class="mb-6">
     <h2 class="mb-2 text-sm font-semibold uppercase tracking-wide text-mute">Привычки</h2>
     <div class="card divide-y divide-line" data-test="habit-list" v-drag-sort="onHabitSort">
       <div v-for="h in visibleHabits" :key="h.id" :data-id="h.id"><HabitRow :habit="h" sortable /></div>
@@ -293,11 +315,11 @@ useAddContext(() => ({ date: mode.value === 'month' ? monthSel.value : selDay.va
   </section>
 
   <!-- Привычки другого дня: прошедшие можно отметить -->
-  <section v-if="isDay && selDay !== app.today && dayHabitList.length" class="mb-4" data-test="day-habits">
-    <div class="mb-1 text-xs font-semibold uppercase tracking-wide text-mute">Привычки за день</div>
+  <section v-if="shownDay !== app.today && dayHabitList.length" class="mb-6" data-test="day-habits">
+    <h2 class="mb-2 text-sm font-semibold uppercase tracking-wide text-mute">Привычки</h2>
     <div class="card divide-y divide-line">
       <div v-for="x in dayHabitList" :key="x.h.id" class="task-row task-row-body flex items-center gap-3.5 px-4 py-2.5" data-test="day-habit">
-        <button v-if="x.h.kind === 'plain' && selDay < app.today" type="button" class="grid h-5 w-5 shrink-0 place-items-center rounded-md border-[1.5px] text-xs font-bold transition"
+        <button v-if="x.h.kind === 'plain' && shownDay < app.today" type="button" class="grid h-5 w-5 shrink-0 place-items-center rounded-md border-[1.5px] text-xs font-bold transition"
           :class="x.d.done ? 'border-transparent bg-brand text-white' : 'border-mute/50 hover:border-accent'" :aria-label="(x.d.done ? 'Снять отметку: ' : 'Отметить: ') + x.h.name"
           data-test="day-habit-toggle" @click="toggleDayHabit(x.h, x.d)">{{ x.d.done ? '✓' : '' }}</button>
         <span v-else class="grid h-5 w-5 shrink-0 place-items-center rounded-md border-[1.5px] text-xs font-bold" :class="x.d.done ? 'border-transparent bg-brand text-white' : 'border-mute/30'"><template v-if="x.d.done">✓</template></span>
@@ -310,87 +332,28 @@ useAddContext(() => ({ date: mode.value === 'month' ? monthSel.value : selDay.va
   </section>
 
   <!-- Задачи дня одним списком: сначала без времени, затем по времени -->
-  <template v-if="mode === 'list'">
-    <section v-for="b in blocks" :key="String(b.evening)" :class="b.evening && 'mt-6'" :data-test="b.evening ? 'evening-block' : undefined">
-      <h2 v-if="b.evening" class="mb-2 flex items-center gap-2 border-b border-line px-1 pb-2 text-base font-bold"><span class="text-accent">☾</span>Вечером</h2>
-      <h2 v-else class="mb-2 text-sm font-semibold uppercase tracking-wide text-mute">Задачи</h2>
-      <div class="card divide-y divide-line" data-test="task-list">
-        <!-- свой порядок есть только у задач без времени -->
-        <div v-if="b.tasks.some(t => !t.start_time)" v-drag-sort-day="onTaskSort" class="divide-y divide-line">
-          <div v-for="t in b.tasks.filter(x => !x.start_time)" :key="t.id" :data-id="t.id">
-            <TaskRow :task="t" sortable>
-              <span v-if="t.due_date && t.due_date < selDay" class="shrink-0 text-xs text-amber-700">{{ shortDate(t.due_date) }}</span>
-            </TaskRow>
-          </div>
-        </div>
-        <TaskRow v-for="t in b.tasks.filter(x => x.start_time)" :key="t.id" :task="t">
-          <span v-if="t.due_date && t.due_date < selDay" class="shrink-0 text-xs text-amber-700">{{ shortDate(t.due_date) }}</span>
-        </TaskRow>
-      </div>
-    </section>
-    <div v-if="!list.length" class="card p-8 text-center text-mute">Здесь пока ничего нет</div>
-
-    <DoneBlock :tasks="doneList" />
-  </template>
-
-  <template v-if="mode === 'month'">
-    <div v-if="hasBudget" class="mb-3 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-xl bg-accent-soft px-3 py-2 text-sm" data-test="budget-sum">
-      <span class="text-mute">Бюджет {{ budgetPeriod.label }}:</span>
-      <span class="font-semibold text-accent">{{ fmtMoney(budget!.total) }}</span>
-      <span v-if="budget!.left !== budget!.total" class="text-xs text-mute">осталось {{ fmtMoney(budget!.left) }}</span>
-      <span v-if="budget!.overdue" class="text-xs text-amber-700">· ещё просрочено {{ fmtMoney(budget!.overdue) }}</span>
-    </div>
-  <!-- Месяц: кружки по сферам, нажатие на день открывает его часовую сетку -->
-    <MonthGrid ref="monthGrid" v-model="calMonth" :today="app.today" data-test="task-month">
-      <template #day="{ d, inMonth }">
-        <button type="button" :data-day="d"
-          class="flex min-h-[4rem] flex-col items-center gap-0.5 rounded-xl px-0.5 pb-1 pt-1 text-sm transition hover:ring-2 hover:ring-accent/40"
-          :class="[!inMonth && d !== monthSel && 'opacity-35', d === app.today ? 'bg-accent-soft font-bold text-accent' : 'bg-card/70', d === monthSel && 'ring-2 ring-accent']"
-          :aria-pressed="d === monthSel" :aria-label="longDate(d) + (summary.get(d)?.label ? ': ' + summary.get(d)!.label : '') + (app.overloadOn(d).length ? ', день перегружен' : '')" @click="pickDay(d)">
-          <span class="leading-none">{{ Number(d.slice(8)) }}</span>
-          <span class="flex flex-wrap justify-center gap-0.5">
-            <span v-for="m in (summary.get(d)?.marks ?? []).slice(0, MAX_MARKS)" :key="m.key" :data-kind="m.kind"
-              class="grid h-[18px] min-w-[18px] place-items-center rounded-full border-[1.5px] bg-card px-[3px] text-[10px] font-semibold leading-none"
-              :class="[m.kind === 'done' && 'opacity-40', m.kind === 'virtual' && 'border-dashed']"
-              :style="{ borderColor: m.color, color: m.color }" data-test="day-mark">{{ m.count }}</span>
-            <span v-if="(summary.get(d)?.marks.length ?? 0) > MAX_MARKS" class="text-[10px] font-semibold leading-[18px] text-mute">+{{ summary.get(d)!.marks.length - MAX_MARKS }}</span>
-          </span>
-          <span v-if="(summary.get(d)?.minutes ?? 0) >= 30" class="text-[9px] font-normal leading-none text-mute" data-test="day-load">≈{{ fmtLoad(summary.get(d)!.minutes) }}</span>
-          <span v-if="app.overloadOn(d).length" class="h-1.5 w-1.5 rounded-full bg-amber-500" title="День перегружен" data-test="overload-mark"></span>
-        </button>
-      </template>
-    </MonthGrid>
-    <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-mute">
-      <span class="inline-flex items-center gap-1"><span class="grid h-4 min-w-4 place-items-center rounded-full border-[1.5px] border-accent px-1 text-[9px] font-semibold text-accent">2</span>дела по сфере</span>
-      <span class="inline-flex items-center gap-1"><span class="grid h-4 min-w-4 place-items-center rounded-full border-[1.5px] border-accent px-1 text-[9px] font-semibold text-accent opacity-40">2</span>выполнено</span>
-      <span class="inline-flex items-center gap-1"><span class="grid h-4 min-w-4 place-items-center rounded-full border-[1.5px] px-1 text-[9px] font-semibold" :style="{ borderColor: OVERDUE_COLOR, color: OVERDUE_COLOR }">1</span>просрочено</span>
-      <span class="inline-flex items-center gap-1"><span class="grid h-4 min-w-4 place-items-center rounded-full border-[1.5px] border-dashed border-accent px-1 text-[9px] font-semibold text-accent">1</span>повтор (ещё не создан)</span>
-      <span>≈ ч — по оценкам времени</span>
-      <span class="inline-flex items-center gap-1"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>день перегружен</span>
-    </div>
-
-    <!-- Задачи выбранного дня: за ⋮⋮ их можно перетащить на другой день (подержать над ‹ › — листается месяц) -->
-    <section class="mt-4" data-test="month-day">
-      <div class="mb-1.5 flex items-center justify-between gap-2">
-        <h2 class="text-sm font-semibold first-letter:uppercase">{{ longDate(monthSel) }}</h2>
-        <button type="button" class="text-sm font-semibold text-accent" data-test="month-open-day" @click="openDay(monthSel)">Открыть день ›</button>
-      </div>
-      <p v-if="moveMsg" class="mb-1.5 text-xs text-accent" data-test="move-msg">{{ moveMsg }}</p>
-      <DayOverload :day="monthSel" />
-      <div v-if="selTasks.length" v-drag-to-day class="card divide-y divide-line" data-test="month-day-tasks">
-        <div v-for="t in selTasks" :key="t.id" :data-task-id="t.id" class="flex items-center">
-          <span data-drag-handle class="shrink-0 cursor-grab touch-none select-none py-3 pl-2 text-base leading-none text-mute/70 hover:text-accent" role="button"
-            aria-label="Перетащить задачу на другой день" title="Перетащи на другой день календаря">⋮⋮</span>
-          <TaskRow :task="t" class="min-w-0 flex-1"><span v-if="t.start_time" class="shrink-0 text-xs text-mute">{{ timeRange(t) }}</span></TaskRow>
+  <section v-for="b in blocks" :key="String(b.evening)" :class="b.evening && 'mt-6'" :data-test="b.evening ? 'evening-block' : undefined">
+    <h2 v-if="b.evening" class="mb-2 flex items-center gap-2 border-b border-line px-1 pb-2 text-base font-bold"><span class="text-accent">☾</span>Вечером</h2>
+    <h2 v-else class="mb-2 text-sm font-semibold uppercase tracking-wide text-mute">Задачи</h2>
+    <div class="card divide-y divide-line" data-test="task-list">
+      <!-- свой порядок есть только у задач без времени -->
+      <div v-if="b.tasks.some(t => !t.start_time)" v-drag-sort-day="onTaskSort" class="divide-y divide-line">
+        <div v-for="t in b.tasks.filter(x => !x.start_time)" :key="t.id" :data-id="t.id">
+          <TaskRow :task="t" sortable>
+            <span v-if="t.due_date && t.due_date < shownDay" class="shrink-0 text-xs text-amber-700">{{ shortDate(t.due_date) }}</span>
+          </TaskRow>
         </div>
       </div>
-      <p v-else-if="!selVirtual.length" class="text-sm text-mute">На этот день задач нет.</p>
-      <ul v-if="selVirtual.length" class="mt-1.5 space-y-1 text-sm text-mute" data-test="month-day-virtual">
-        <li v-for="r in selVirtual" :key="r.id"><Icon name="repeat" :size="12" /> {{ r.title }} <span class="text-xs">— по повтору, задача появится ближе к дате</span></li>
-      </ul>
-      <p v-if="selTasks.length" class="mt-1.5 text-xs text-mute">Перетащи задачу за ⋮⋮ на другой день. Чтобы перейти в другой месяц, подержи её над стрелкой ‹ или ›.</p>
-    </section>
+      <div v-if="b.tasks.some(t => t.start_time)" v-drag-sort-day="keepOrder" class="divide-y divide-line">
+        <div v-for="t in b.tasks.filter(x => x.start_time)" :key="t.id" :data-id="t.id">
+          <TaskRow :task="t" :sortable="mode === 'month'">
+            <span v-if="t.due_date && t.due_date < shownDay" class="shrink-0 text-xs text-amber-700">{{ shortDate(t.due_date) }}</span>
+          </TaskRow>
+        </div>
+      </div>
+    </div>
+  </section>
+  <div v-if="!list.length" class="card p-8 text-center text-mute">Здесь пока ничего нет</div>
 
-  </template>
-
+  <DoneBlock :tasks="doneList" />
 </template>
