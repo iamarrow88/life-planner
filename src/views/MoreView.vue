@@ -279,7 +279,7 @@ function removeRule(id: string, title: string) {
     </div>
   </section>
 
-  <section class="mb-6">
+  <section v-if="app.showTimeBudget" class="mb-6">
     <h2 class="mb-2 text-sm font-semibold uppercase tracking-wide text-mute">Бюджет времени</h2>
     <form class="card space-y-3 p-4" data-test="budget-settings" @submit.prevent="saveBudget">
       <p class="text-sm text-mute">Это время вычитается из недели, прежде чем делить её между сферами. Часы работы задаются в итоге недели (на следующую) или на экране «Сферы».</p>

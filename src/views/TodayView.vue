@@ -149,9 +149,10 @@ const doneList = computed(() => planned.value.filter(x => {
 const overdueCount = computed(() => planned.value.filter(x => x.due_date && x.due_date < app.today && x.status !== 'done').length)
 
 // ---- Сводка дня: время, бюджет, перегруз и просрочка одной строкой. Если что-то не так — строка янтарная и раскрыта
-const plannedMin = computed(() => (selDay.value === app.today ? app.plannedTodayMinutes
+// Бюджет времени выключен в «Настройках» — время в сводке не считаем и не показываем
+const plannedMin = computed(() => (!app.showTimeBudget ? 0 : selDay.value === app.today ? app.plannedTodayMinutes
   : pending.value.filter(t => t.due_date === selDay.value).reduce((s, t) => s + (t.estimate_minutes ?? 0), 0)))
-const freeMin = computed(() => (selDay.value === app.today ? app.freeTodayMinutes : null))
+const freeMin = computed(() => (app.showTimeBudget && selDay.value === app.today ? app.freeTodayMinutes : null))
 const overload = computed(() => app.overloadOn(selDay.value))
 const overTime = computed(() => freeMin.value != null && plannedMin.value > freeMin.value)
 const todayOverdue = computed(() => (selDay.value === app.today ? overdueCount.value : 0))

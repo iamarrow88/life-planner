@@ -224,7 +224,7 @@ async function save() {
 
   <!-- Подробности: кольцо плана или факта, плитки бюджета времени -->
   <details class="mb-4" :open="openDetails.includes('plan')" data-test="details-plan" @toggle="onToggle('plan', $event)">
-  <summary class="mb-2 cursor-pointer select-none text-sm font-semibold uppercase tracking-wide text-mute">План и бюджет времени</summary>
+  <summary class="mb-2 cursor-pointer select-none text-sm font-semibold uppercase tracking-wide text-mute">{{ app.showTimeBudget ? 'План и бюджет времени' : 'План' }}</summary>
   <div class="card p-5" data-test="time-budget">
     <div class="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs font-medium">
       <div class="inline-flex rounded-xl border border-line bg-card/70 p-0.5" data-test="ring-view">
@@ -255,14 +255,14 @@ async function save() {
           </template>
           <template v-else-if="factSpheres.length">
             <div class="text-2xl font-bold leading-tight" :title="hrs(factTotal)">{{ hrsShort(factTotal) }}</div>
-            <div class="text-[11px] leading-tight text-mute">учтено<template v-if="availableNow > 0"><br />из ~{{ hrsShort(availableNow) }}</template></div>
+            <div class="text-[11px] leading-tight text-mute">учтено<template v-if="app.showTimeBudget && availableNow > 0"><br />из ~{{ hrsShort(availableNow) }}</template></div>
           </template>
           <div v-else class="px-8 text-xs leading-tight text-mute">Пока ничего не учтено</div>
         </div>
       </div>
 
       <div class="w-full min-w-0 flex-1">
-        <dl class="grid grid-cols-3 gap-2 text-center sm:text-left">
+        <dl v-if="app.showTimeBudget" class="grid grid-cols-3 gap-2 text-center sm:text-left">
           <div class="tile tile-violet"><dt class="text-[11px] leading-tight text-mute">Время на {{ period === 'week' ? 'неделю' : 'месяц' }}</dt><dd class="mt-0.5 font-semibold" data-test="capacity">{{ hrs(Math.max(0, capacity)) }}</dd></div>
           <div class="tile tile-pink"><dt class="text-[11px] leading-tight text-mute">Занято целями</dt><dd class="mt-0.5 font-semibold" data-test="in-goals">{{ hrs(sumGoals) }}</dd></div>
           <div class="tile tile-mint"><dt class="text-[11px] leading-tight text-mute">Не занято целями</dt><dd class="mt-0.5 font-semibold" :class="notInGoals < 0 && 'text-red-700'" data-test="not-in-goals">{{ notInGoals < 0 ? '−' : '' }}{{ hrs(Math.abs(notInGoals)) }}</dd></div>
@@ -283,9 +283,9 @@ async function save() {
       </div>
     </div>
 
-    <p v-if="capacity <= 0" class="mt-3 text-xs text-amber-700">Сон, текучка и работа занимают всё время периода — проверь значения ниже.</p>
+    <p v-if="app.showTimeBudget && capacity <= 0" class="mt-3 text-xs text-amber-700">Сон, текучка и работа занимают всё время периода — проверь значения ниже.</p>
 
-    <div class="mt-3 border-t border-line pt-3 text-xs text-mute">
+    <div v-if="app.showTimeBudget" class="mt-3 border-t border-line pt-3 text-xs text-mute">
       Из {{ hrs(periodDays.length * 1440) }} вычтено: сон {{ perDayH(app.timeBudget.sleep_minutes_per_day) }}/день · текучка {{ perDayH(app.timeBudget.routine_minutes_per_day) }}/день
       (<RouterLink to="/more" class="font-semibold text-accent">изменить</RouterLink>) ·
       работа {{ hrs(workTotal) }}<template v-if="period === 'week'">
