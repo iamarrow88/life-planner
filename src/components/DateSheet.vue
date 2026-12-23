@@ -3,6 +3,7 @@
 export interface WhenPick { date: string; evening: boolean; someday: boolean; anytime?: boolean }
 </script>
 <script setup lang="ts">
+import { vSwipeClose } from '../lib/swipeClose'
 import { computed, ref } from 'vue'
 import { useApp } from '../stores/app'
 import Icon from './Icon.vue'
@@ -33,7 +34,7 @@ const row = 'flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left tex
 
 <template>
   <div class="fixed inset-0 z-40 flex items-end justify-center bg-black/25 md:items-center" data-test="date-sheet" @click.self="emit('close')">
-    <div role="dialog" :aria-label="title" class="safe-bottom max-h-[90vh] w-full max-w-md space-y-2 overflow-y-auto rounded-t-3xl bg-card p-4 md:rounded-3xl">
+    <div v-swipe-close="() => emit('close')" role="dialog" :aria-label="title" class="safe-bottom max-h-[90vh] w-full max-w-md space-y-2 overflow-y-auto rounded-t-3xl bg-card p-4 md:rounded-3xl">
       <div class="flex items-start justify-between gap-3 px-2">
         <div class="min-w-0">
           <h3 class="text-base font-bold">{{ title }}</h3>

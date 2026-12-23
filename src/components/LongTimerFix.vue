@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vSwipeClose } from '../lib/swipeClose'
 import { ref, watch } from 'vue'
 import { useApp } from '../stores/app'
 import { useBackdrop } from '../lib/backdrop'
@@ -21,7 +22,7 @@ async function fix() {
 
 <template>
   <div v-if="app.longStop" class="fixed inset-0 z-40 flex items-end justify-center backdrop md:items-center" @pointerdown="bd.down" @click="bd.click">
-    <form role="dialog" aria-label="Исправить время таймера" class="flex w-full max-w-md flex-col gap-3 rounded-t-3xl bg-bg p-5 md:rounded-3xl" @submit.prevent="fix">
+    <form v-swipe-close="() => app.dismissLongStop()" role="dialog" aria-label="Исправить время таймера" class="flex w-full max-w-md flex-col gap-3 rounded-t-3xl bg-bg p-5 md:rounded-3xl" @submit.prevent="fix">
       <h2 class="text-lg font-bold">Таймер шёл очень долго</h2>
       <p class="text-sm text-mute">
         «{{ app.longStop.title }}» — {{ fmtMinutes(Math.round(app.longStop.seconds / 60)) }}

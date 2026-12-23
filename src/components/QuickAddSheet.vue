@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vSwipeClose } from '../lib/swipeClose'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useApp } from '../stores/app'
 import { addContext, quickAddOpen, setQuickAddBack } from '../lib/quickAdd'
@@ -12,6 +13,7 @@ import EstimateInput from './EstimateInput.vue'
 import ComplexityPicker from './ComplexityPicker.vue'
 import TagInput from './TagInput.vue'
 import HabitSchedule from './HabitSchedule.vue'
+import { useBackdrop } from '../lib/backdrop'
 import DateSheet, { type WhenPick } from './DateSheet.vue'
 import Icon from './Icon.vue'
 
@@ -153,13 +155,23 @@ async function add() {
   if (rule) await app.attachRecurrence(task.id, { ...fields, ...rule, ...subtasks })
   app.showNotice('Задача добавлена: ' + where)
 }
+/** Свайп вниз и подложка: задача сохраняется. Без названия или дней повтора сохранить нельзя — тогда спрашиваем */
+function dismiss() {
+  if (busy.value) return
+  const empty = !title.value.trim()
+  if (empty && !note.value.trim() && !items.value.length && !item.value.trim()) return close()
+  const problem = empty ? 'у задачи нет названия' : needDays.value ? 'у повтора не выбраны дни недели' : ''
+  if (!problem) { void add(); return }
+  if (window.confirm(`Задачу не сохранить: ${problem}. Закрыть без сохранения?`)) close()
+}
+const bd = useBackdrop(dismiss)
 const iconBtn = 'grid h-9 w-9 place-items-center rounded-full hover:bg-accent-soft'
 </script>
 
 <template>
   <Teleport to="body">
-    <div v-if="quickAddOpen" class="fixed inset-0 z-50 flex items-end justify-center backdrop md:items-center" role="dialog" aria-label="Новая задача" @keydown.esc="close" @click.self="!title.trim() && close()">
-      <form class="flex max-h-[92vh] w-full max-w-md flex-col overflow-y-auto rounded-t-3xl bg-card md:rounded-3xl" data-test="quick-sheet" @submit.prevent="add">
+    <div v-if="quickAddOpen" class="fixed inset-0 z-50 flex items-end justify-center backdrop md:items-center" role="dialog" aria-label="Новая задача" @keydown.esc="close" @pointerdown="bd.down" @click="bd.click">
+      <form v-swipe-close="dismiss" class="flex max-h-[92vh] w-full max-w-md flex-col overflow-y-auto rounded-t-3xl bg-card md:rounded-3xl" data-test="quick-sheet" @submit.prevent="add">
         <div class="flex flex-col gap-3 px-5 pb-3 pt-5">
           <p v-if="app.error" class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ app.error }}</p>
           <div class="flex items-start gap-3">
@@ -224,7 +236,7 @@ const iconBtn = 'grid h-9 w-9 place-items-center rounded-full hover:bg-accent-so
       <DateSheet v-if="sheet === 'deadline'" title="Дедлайн" mode="deadline" :date="deadline" @pick="deadline = $event.date; sheet = ''" @close="sheet = ''" />
 
       <div v-if="sheet === 'move'" class="fixed inset-0 z-40 flex items-end justify-center bg-black/25 md:items-center" @click.self="sheet = ''">
-        <div class="safe-bottom max-h-[80vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-card p-4 md:rounded-3xl" role="dialog" aria-label="Куда положить">
+        <div v-swipe-close="() => (sheet = '')" class="safe-bottom max-h-[80vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-card p-4 md:rounded-3xl" role="dialog" aria-label="Куда положить">
           <h3 class="mb-2 px-2 text-base font-bold">Куда положить</h3>
           <button type="button" class="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left text-[15px]" :class="!sphereId && 'bg-accent-soft'" @click="moveTo('')">{{ toInbox ? 'Входящие' : 'Без проекта' }}</button>
           <template v-for="s in app.spheres" :key="s.id">
@@ -239,7 +251,7 @@ const iconBtn = 'grid h-9 w-9 place-items-center rounded-full hover:bg-accent-so
       </div>
 
       <div v-if="sheet === 'more'" class="fixed inset-0 z-40 flex items-end justify-center bg-black/25 md:items-center" @click.self="sheet = ''">
-        <div class="safe-bottom max-h-[85vh] w-full max-w-md space-y-4 overflow-y-auto rounded-t-3xl bg-card p-5 md:rounded-3xl" role="dialog" aria-label="Ещё">
+        <div v-swipe-close="() => (sheet = '')" class="safe-bottom max-h-[85vh] w-full max-w-md space-y-4 overflow-y-auto rounded-t-3xl bg-card p-5 md:rounded-3xl" role="dialog" aria-label="Ещё">
           <div v-if="app.showPriority" class="flex items-center gap-2" role="group" aria-label="Приоритет">
             <span class="text-xs text-mute">Приоритет</span>
             <button v-for="p in priorities" :key="p.v" type="button" class="h-6 w-6 rounded-full ring-offset-2 ring-offset-card" :class="[p.cls, priority === p.v && 'ring-2 ring-ink']"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vSwipeClose } from '../lib/swipeClose'
 import { computed, ref, watch } from 'vue'
 import { useApp } from '../stores/app'
 import { useBackdrop } from '../lib/backdrop'
@@ -15,7 +16,18 @@ const minutes = ref<number | string>(30)
 const busy = ref(false)
 /** Что-то вводили в форме: тогда «Выполнено» сначала сохранит запись */
 const touched = ref(false)
-const bd = useBackdrop(() => app.closeEditor())
+/** Свайп вниз и подложка: введённое время записывается; при ошибке окно остаётся (× закрывает без записи) */
+async function dismiss() {
+  if (busy.value) return
+  if (touched.value) {
+    busy.value = true
+    const ok = await writeEntry()
+    busy.value = false
+    if (!ok) return
+  }
+  app.closeEditor()
+}
+const bd = useBackdrop(() => void dismiss())
 
 const sums = computed(() => {
   const w = weekStart(app.today), m = monthStart(app.today)
@@ -110,7 +122,7 @@ async function remove(id: string) {
 
 <template>
   <div v-if="app.editor" class="fixed inset-0 z-30 flex items-end justify-center backdrop md:items-center" @pointerdown="bd.down" @click="bd.click">
-    <div class="flex max-h-[88vh] w-full max-w-md flex-col rounded-t-3xl bg-bg p-5 md:rounded-3xl">
+    <div v-swipe-close="dismiss" class="flex max-h-[88vh] w-full max-w-md flex-col rounded-t-3xl bg-bg p-5 md:rounded-3xl">
       <div class="mb-3 flex items-start justify-between gap-3">
         <div class="min-w-0">
           <h2 class="text-lg font-bold">Затраченное время</h2>

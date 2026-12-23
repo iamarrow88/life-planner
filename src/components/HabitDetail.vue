@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vSwipeClose } from '../lib/swipeClose'
 import { computed, ref, watch } from 'vue'
 import { useApp } from '../stores/app'
 import type { HabitKind, HabitSchedule as Schedule } from '../types'
@@ -90,7 +91,7 @@ async function remove() {
 
 <template>
   <div v-if="habit" class="fixed inset-0 z-30 flex items-end justify-center backdrop md:items-center" @pointerdown="bd.down" @click="bd.click">
-    <form class="flex max-h-[92vh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-t-3xl bg-bg p-5 md:rounded-3xl" @submit.prevent="save">
+    <form v-swipe-close="closeCard" class="flex max-h-[92vh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-t-3xl bg-bg p-5 md:rounded-3xl" @submit.prevent="save">
       <div class="flex items-start justify-between gap-3">
         <h2 class="text-lg font-bold">Привычка</h2>
         <button type="button" class="text-2xl leading-none text-mute" aria-label="Закрыть" @click="bd.close">×</button>

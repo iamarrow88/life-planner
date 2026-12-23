@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vSwipeClose } from '../lib/swipeClose'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useApp } from '../stores/app'
@@ -25,6 +26,14 @@ watch(addListOpen, o => {
 })
 const ready = computed(() => kind.value !== 'choose' && !!name.value.trim() && (kind.value === 'sphere' || !!sphereId.value) && !busy.value)
 const close = () => { addListOpen.value = false }
+
+/** Свайп вниз и подложка: заполненный список создаётся; не хватает сферы — спрашиваем */
+function dismiss() {
+  if (busy.value) return
+  if (kind.value === 'choose' || !name.value.trim()) return close()
+  if (ready.value) { void add(); return }
+  if (window.confirm('Проект не создать: не выбрана сфера. Закрыть без сохранения?')) close()
+}
 
 async function choose(k: 'project' | 'sphere') {
   kind.value = k
@@ -56,8 +65,8 @@ async function add() {
 <template>
   <Teleport to="body">
     <div v-if="addListOpen" class="fixed inset-0 z-50 flex items-end justify-center md:items-center" role="dialog" aria-label="Новый список" @keydown.esc="close">
-      <div class="backdrop absolute inset-0" @click="close"></div>
-      <form class="glass-pop safe-bottom relative w-full max-w-md !rounded-b-none md:!rounded-b-2xl" data-test="add-list-sheet" @submit.prevent="add">
+      <div class="backdrop absolute inset-0" @click="dismiss"></div>
+      <form v-swipe-close="dismiss" class="glass-pop safe-bottom relative w-full max-w-md !rounded-b-none md:!rounded-b-2xl" data-test="add-list-sheet" @submit.prevent="add">
         <div class="max-h-[80vh] overflow-y-auto p-4">
           <ul v-if="kind === 'choose'">
             <li v-for="c in CHOICES" :key="c.id">

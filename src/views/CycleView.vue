@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vSwipeClose } from '../lib/swipeClose'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useApp } from '../stores/app'
 import { addDays, longDate, shortDate, hhmm } from '../lib/time'
@@ -26,7 +27,18 @@ const note = ref('')
 const busy = ref(false)
 const selDay = computed(() => (sel.value ? app.cycleDayOf(sel.value) : null))
 const savedNote = computed(() => selDay.value?.note ?? '')
-const bd = useBackdrop(() => { sel.value = null }, () => note.value.trim() !== savedNote.value)
+/** ×, подложка и свайп вниз: заметка сохраняется, окно закрывается; при ошибке остаётся открытым */
+async function closeDay() {
+  if (busy.value) return
+  if (note.value.trim() !== savedNote.value) {
+    busy.value = true
+    const ok = await app.setCycleNote(sel.value!, note.value)
+    busy.value = false
+    if (!ok) { if (window.confirm('Заметку не получилось сохранить. Закрыть без неё?')) sel.value = null; return }
+  }
+  sel.value = null
+}
+const bd = useBackdrop(() => void closeDay())
 watch(sel, d => { note.value = d ? (app.cycleDayOf(d).note ?? '') : '' })
 const isFuture = computed(() => !!sel.value && sel.value > app.today)
 const latest = computed(() => app.currentCycleStart)
@@ -167,7 +179,7 @@ const linkPreview = computed(() => `${form.value.link_label.trim() || 'День 
 
   <!-- Окно дня -->
   <div v-if="sel && selDay" class="fixed inset-0 z-30 flex items-end justify-center backdrop md:items-center" data-test="cycle-day" @pointerdown="bd.down" @click="bd.click">
-    <div class="flex max-h-[92vh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-t-3xl bg-bg p-5 md:rounded-3xl">
+    <div v-swipe-close="closeDay" class="flex max-h-[92vh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-t-3xl bg-bg p-5 md:rounded-3xl">
       <div class="flex items-start justify-between gap-3">
         <div>
           <h2 class="text-lg font-bold first-letter:uppercase">{{ longDate(sel) }}</h2>
