@@ -24,7 +24,7 @@ const rows = computed<Row[]>(() => [
 /** «Журнал» нужен редко: спрятан под «Архив», по умолчанию свёрнут */
 const archiveOpen = ref(false)
 const isOn = (to: string) => route.path === to || route.path.startsWith(to + '/')
-const rowCls = (on: boolean) => ['flex items-center gap-4 rounded-xl px-3 py-3 text-[17px] transition', on ? 'bg-accent-soft' : 'hover:bg-accent-soft/60']
+const rowCls = (on: boolean) => ['flex items-center gap-4 rounded-xl px-3 py-3 text-[17px] transition ml-10', on ? 'bg-accent-soft' : 'hover:bg-accent-soft/60']
 
 /** Свёрнутые сферы запоминаются на устройстве */
 const KEY = 'kola-nav-collapsed'
