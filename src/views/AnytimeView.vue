@@ -6,11 +6,11 @@ import type { Task } from '../types'
 import ListHeader from '../components/ListHeader.vue'
 import TaskRow from '../components/TaskRow.vue'
 
-/** «В любое время»: всё, чем можно заняться уже сейчас — дела без даты и сегодняшние (★); по проектам */
+/** «В любое время»: дела без даты и сегодняшние без времени начала (★); по проектам. Задачи со временем — только на «Сегодня» */
 const app = useApp()
 const tasks = computed(() => [
-  ...app.data.tasks.filter(t => t.status === 'planned' && !!t.due_date && t.due_date <= app.today),
-  ...app.anytime,
+  ...app.data.tasks.filter(t => t.status === 'planned' && !!t.due_date && t.due_date <= app.today && !t.start_time),
+  ...app.anytime.filter(t => !t.start_time),
 ])
 const groups = computed(() => {
   const loose = tasks.value.filter(t => !app.projectById(t.project_id))
