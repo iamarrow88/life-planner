@@ -124,7 +124,7 @@ const vDragToDay: Directive<HTMLElement & { _dd?: () => void }> = {
       <div v-else-if="selTasks.length" class="card divide-y divide-line" data-test="plan-day-tasks">
         <div v-for="t in selTasks" :key="t.id" :data-task-id="t.id" class="flex items-center">
           <span data-drag-handle class="shrink-0 cursor-grab touch-none select-none py-3 pl-2 text-base leading-none text-mute/70 hover:text-accent" role="button" aria-label="Перетащить задачу на другой день">⋮⋮</span>
-          <TaskRow :task="t" class="min-w-0 flex-1" no-timer>
+          <TaskRow :task="t" class="min-w-0 flex-1">
             <select class="input !w-12 shrink-0 !px-1.5 !py-1 !text-sm" aria-label="Перенести на другой день" @change="onPick(t.id, $event)">
               <option value="-">день</option>
               <option v-for="(d, i) in days" :key="d" :value="d" :disabled="d === sel">{{ WD[i] }} {{ shortDate(d) }}</option>
@@ -151,7 +151,7 @@ const vDragToDay: Directive<HTMLElement & { _dd?: () => void }> = {
         <div v-if="inboxRows.length" class="card divide-y divide-line" data-test="plan-inbox">
           <div v-for="t in inboxRows" :key="t.id" :data-task-id="t.id" class="flex items-center">
             <span data-drag-handle class="shrink-0 cursor-grab touch-none select-none py-3 pl-2 text-base leading-none text-mute/70 hover:text-accent" role="button" aria-label="Перетащить задачу на день">⋮⋮</span>
-            <TaskRow :task="t" class="min-w-0 flex-1" no-timer>
+            <TaskRow :task="t" class="min-w-0 flex-1">
               <select class="input !w-12 shrink-0 !px-1.5 !py-1 !text-sm" aria-label="Запланировать на день" data-test="plan-pick" @change="onPick(t.id, $event)">
                 <option value="-">день</option>
                 <option v-for="(d, i) in days" :key="d" :value="d">{{ WD[i] }} {{ shortDate(d) }}</option>
@@ -173,7 +173,7 @@ const vDragToDay: Directive<HTMLElement & { _dd?: () => void }> = {
       <div v-if="show.deferred" class="card divide-y divide-line" data-test="plan-deferred">
         <div v-for="t in deferredRows" :key="t.id" :data-task-id="t.id" class="flex items-center" :class="staleIds.has(t.id) && 'bg-amber-50'">
           <span data-drag-handle class="shrink-0 cursor-grab touch-none select-none py-3 pl-2 text-base leading-none text-mute/70 hover:text-accent" role="button" aria-label="Перетащить задачу на день">⋮⋮</span>
-          <TaskRow :task="t" class="min-w-0 flex-1" no-timer>
+          <TaskRow :task="t" class="min-w-0 flex-1">
             <select class="input !w-12 shrink-0 !px-1.5 !py-1 !text-sm" aria-label="Запланировать на день" @change="onPick(t.id, $event)">
               <option value="-">день</option>
               <option v-for="(d, i) in days" :key="d" :value="d">{{ WD[i] }} {{ shortDate(d) }}</option>
@@ -204,7 +204,7 @@ const vDragToDay: Directive<HTMLElement & { _dd?: () => void }> = {
               <div class="card divide-y divide-line">
                 <div v-for="t in x.tasks" :key="t.id" :data-task-id="t.id" class="flex items-center">
                   <span data-drag-handle class="shrink-0 cursor-grab touch-none select-none py-3 pl-2 text-base leading-none text-mute/70 hover:text-accent" role="button" aria-label="Перетащить задачу на день">⋮⋮</span>
-                  <TaskRow :task="t" class="min-w-0 flex-1" no-timer>
+                  <TaskRow :task="t" class="min-w-0 flex-1">
                     <span class="shrink-0 text-xs text-mute">{{ dateNote(t) }}</span>
                     <select class="input !w-12 shrink-0 !px-1.5 !py-1 !text-sm" aria-label="Запланировать на день" @change="onPick(t.id, $event)">
                       <option value="-">день</option>

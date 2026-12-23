@@ -108,3 +108,9 @@ li.card > .task-pri { border-bottom-left-radius: 0; border-bottom-right-radius: 
   .task-pri-3, :has(> .task-pri-3.flex-1), li.card:has(> .task-pri-3) { background-color: #403a18; }
 }
 @media print { :root { --bg: 255 255 255; --card: 255 255 255; --ink: 0 0 0; --mute: 80 80 80; --line: 210 210 210; } }
+
+/* Строки задач лежат прямо на фоне, как в Things: без карточки и разделителей (кроме карточек «Входящих» с кнопками разбора) */
+.card:not(li):has(.task-row) { background: transparent; border-color: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.card:not(li):has(.task-row) > * ~ *, .card:not(li):has(.task-row) .divide-y > * ~ * { border-top-width: 0 !important; }
+.card:not(li) .task-row-body { padding-left: 0.25rem; padding-right: 0.25rem; }
+[data-long-press] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

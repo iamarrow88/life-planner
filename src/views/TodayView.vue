@@ -322,7 +322,7 @@ useAddContext(() => ({ date: mode.value === 'month' ? monthSel.value : selDay.va
             </TaskRow>
           </div>
         </div>
-        <TaskRow v-for="t in b.tasks.filter(x => x.start_time)" :key="t.id" :task="t" indent>
+        <TaskRow v-for="t in b.tasks.filter(x => x.start_time)" :key="t.id" :task="t">
           <span v-if="t.due_date && t.due_date < selDay" class="shrink-0 text-xs text-amber-700">{{ shortDate(t.due_date) }}</span>
         </TaskRow>
       </div>

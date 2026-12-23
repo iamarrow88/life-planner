@@ -58,7 +58,7 @@ async function add() {
   <div class="mb-2 ml-5 overflow-hidden rounded-xl border border-line bg-card/70" data-test="sphere-plan">
     <ul v-if="tasks.length" class="divide-y divide-line">
       <li v-for="t in tasks" :key="t.id">
-        <TaskRow :task="t" no-timer>
+        <TaskRow :task="t">
           <span class="shrink-0 rounded-full bg-bg px-2 py-0.5 text-[11px] font-medium" :class="isDone(t) ? 'text-mute' : 'text-ink/80'">{{ dayLabel(t.due_date!) }}</span>
         </TaskRow>
       </li>
@@ -72,7 +72,7 @@ async function add() {
       </button>
       <ul v-if="poolOpen" class="divide-y divide-line border-t border-line bg-bg/50">
         <li v-for="p in pool" :key="p.t.id">
-          <TaskRow :task="p.t" no-timer>
+          <TaskRow :task="p.t">
             <span class="hidden shrink-0 text-[11px] text-mute sm:inline">{{ p.from }}</span>
             <select class="input !w-12 shrink-0 !px-1.5 !py-1 !text-sm" :aria-label="'Поставить на день: ' + p.t.title" title="Поставить на день недели" @change="onPick(p.t, $event)">
               <option value="-">день</option>

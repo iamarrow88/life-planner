@@ -29,6 +29,8 @@ function onStart(e: TouchEvent) {
 }
 function onMove(e: TouchEvent) {
   if (!tracking) return
+  // строку взяли долгим нажатием — это перетаскивание, а не обновление
+  if (document.querySelector('[data-dragging]')) { tracking = false; dragging.value = false; pull.value = 0; return }
   const dx = e.touches[0].clientX - startX, dy = e.touches[0].clientY - startY
   if (!pulling) {
     // решаем по первым пикселям: вбок или вверх — это не обновление
