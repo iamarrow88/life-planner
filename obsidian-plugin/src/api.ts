@@ -200,7 +200,7 @@ export class KolaApi {
     return (ok(r as Res<Record<string, unknown>[]>) ?? []).map(wishFromDb)
   }
   async addWish(w: WishFields): Promise<string> {
-    const r = await this.sb.from(WISH.table).insert({ ...wishToDb(w), [WISH.fulfilled]: w.fulfilled ? new Date().toISOString() : null }).select('id').single()
+    const r = await this.sb.from(WISH.table).insert({ ...wishToDb(w), [WISH.fulfilled]: w.fulfilled ? new Date().toISOString() : null } as never).select('id').single()
     return String((ok(r) as { id: string }).id)
   }
   async saveWish(id: string, w: WishFields) {

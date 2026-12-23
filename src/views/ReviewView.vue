@@ -111,7 +111,7 @@ async function complete() {
   }
   // часы работы на следующую неделю: сохраняем явно, даже если совпали с прошлой (так видно, что их подтвердили)
   const wm = Math.round((nextWork.value || 0) * 60)
-  if (app.timeBudgetReady && (wm !== app.workFor(nextWs.value) || !app.hasOwnWork(nextWs.value))) await app.setWeekWork(nextWs.value, wm)
+  if (app.showTimeBudget && app.timeBudgetReady && (wm !== app.workFor(nextWs.value) || !app.hasOwnWork(nextWs.value))) await app.setWeekWork(nextWs.value, wm)
   // в снимок кладём свежие цифры, а не те, что были на экране при открытии
   const fresh = (await app.weekData(ws.value)) ?? data.value
   const ok = await app.saveReview(ws.value, input(), fresh, true)
@@ -180,7 +180,7 @@ async function complete() {
       <h2 class="mb-2 text-sm font-semibold uppercase tracking-wide text-mute">Следующая неделя · {{ shortDate(nextWs) }}</h2>
       <div class="card space-y-3 p-4">
         <!-- Бюджет времени: сколько часов реально есть и сколько уже занято задачами -->
-        <div class="rounded-xl bg-bg p-3 text-sm" data-test="next-budget">
+        <div v-if="app.showTimeBudget" class="rounded-xl bg-bg p-3 text-sm" data-test="next-budget">
           <div class="flex items-baseline justify-between gap-3">
             <span>Всего свободно</span><span class="font-semibold" data-test="nb-free">{{ fmtMinutes(Math.max(0, nextFree)) }}</span>
           </div>
@@ -210,7 +210,7 @@ async function complete() {
         <label class="block text-sm font-medium">Главная сфера недели
           <select v-model="focus" class="input mt-1"><option value="">Не выбрана</option><option v-for="s in app.spheres" :key="s.id" :value="s.id">{{ s.name }}</option></select>
         </label>
-        <label class="flex items-center gap-3 text-sm font-medium" data-test="next-work">
+        <label v-if="app.showTimeBudget" class="flex items-center gap-3 text-sm font-medium" data-test="next-work">
           <span class="flex-1">Работа на следующей неделе, часов
             <span class="block text-xs font-normal text-mute">Вычитается из свободного времени на экране «Сферы». Если работа — отдельная сфера с таймером, поставь 0.</span>
           </span>

@@ -1,9 +1,10 @@
 // Приложение для телефона (Capacitor): то, что отличает его от сайта/PWA.
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
-import { watch } from 'vue'
+import { computed, watch } from 'vue'
 import type { Router } from 'vue-router'
 import type { useApp } from '../stores/app'
 import { weekStart } from './time'
+import { addListOpen, quickAddBack, quickAddOpen } from './quickAdd'
 
 /** true — запущено как приложение для телефона (Android), а не в браузере */
 export const isNative = Capacitor.isNativePlatform()
@@ -27,17 +28,24 @@ export async function initNative(app: ReturnType<typeof useApp>, router: Router)
   ])
 
   // светлая полоса сверху, тёмные значки — как фон приложения
-  StatusBar.setStyle({ style: Style.Light }).catch(() => {})
-  StatusBar.setBackgroundColor({ color: '#E6E0FB' }).catch(() => {})
+  // строка состояния — в тон теме телефона (Style.Dark — светлые значки на тёмном фоне)
+  const dark = window.matchMedia('(prefers-color-scheme: dark)')
+  const paintBar = () => {
+    StatusBar.setStyle({ style: dark.matches ? Style.Dark : Style.Light }).catch(() => {})
+    StatusBar.setBackgroundColor({ color: dark.matches ? '#14131B' : '#F6F5FA' }).catch(() => {})
+  }
+  paintBar(); dark.addEventListener('change', paintBar)
 
   // «Назад» на Android: сначала закрыть открытое окно, потом вернуться по истории, на главном экране — свернуть приложение
   App.addListener('backButton', ({ canGoBack }) => {
+    if (quickAddOpen.value) return quickAddBack()
+    if (addListOpen.value) { addListOpen.value = false; return }
     if (app.postponeSheetId) return app.closePostponeSheet()
     if (app.editor) return app.closeEditor()
     if (app.detailId) return app.requestCloseTask()
     if (app.habitDetailId) return app.requestCloseHabit()
     if (app.searchQuery !== null) return app.closeSearch()
-    if (canGoBack && router.currentRoute.value.path !== '/today') return router.back()
+    if (canGoBack && router.currentRoute.value.path !== '/') return router.back()
     void App.minimizeApp()
   })
 
@@ -142,7 +150,14 @@ export async function initNative(app: ReturnType<typeof useApp>, router: Router)
   // при сворачивании — только если есть несохранённая в расписании правка
   flushReminders = () => (dirty ? resyncNow() : Promise.resolve())
   resyncFn = resync
-  watch(() => [app.data, app.today], resync, { deep: true, immediate: true })
+  // Следим не за всеми данными целиком (глубокий обход тормозит), а за короткой «подписью» только того, от чего зависят напоминания
+  const reminderKey = computed(() => {
+    const parts: string[] = [app.today, app.running ? `${app.running.id}@${app.running.started_at}` : '', app.reviewFor(weekStart(app.today))?.completed_at ?? '']
+    for (const t of app.data.tasks) if (t.remind_before_minutes != null || t.status === 'done') parts.push(`${t.id}|${t.status}|${t.due_date}|${t.start_time}|${t.remind_before_minutes}|${t.title}`)
+    for (const h of app.data.habits) if (h.remind_at) parts.push(`${h.id}|${h.remind_at}|${h.name}|${app.habitActiveOn(h, app.today) ? 1 : 0}|${app.habitIsDone(h) ? 1 : 0}`)
+    return parts.join('\n')
+  })
+  watch(reminderKey, resync, { immediate: true })
   // вернулись в приложение: данные могли измениться на другом устройстве
   App.addListener('resume', () => { if (app.user && !app.holdReloads) void app.load().then(resync) })
 }

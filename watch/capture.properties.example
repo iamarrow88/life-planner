@@ -1,0 +1,3 @@
+# Скопируй в capture.properties и впиши значения из приложения: «Ещё → Часы».
+capture.url=https://xxxx.supabase.co/functions/v1/capture
+capture.key=plw_0000000000000000000000000000000000000000000000000000000000000000

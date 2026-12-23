@@ -53,7 +53,8 @@ export const useApp = defineStore('app', () => {
     try { localStorage.setItem(STALE_KEY, String(staleDays.value)) } catch { /* не страшно */ }
   }
   const isStale = (t: Task) => !!t.updated_at && dayOf(t.updated_at) <= addDays(today.value, -staleDays.value)
-  const deferred = computed(() => data.value.tasks.filter(t => t.status === 'planned' && !t.due_date).sort(byPosition))
+  const deferred = computed(() => data.value.tasks.filter(t => t.status === 'planned' && !t.due_date && !t.anytime).sort(byPosition))
+  const anytime = computed(() => data.value.tasks.filter(t => t.status === 'planned' && !t.due_date && t.anytime).sort(byPosition))
   /** Залежались: возвращаются в основной список «Входящих» с вопросом «решить?» */
   const staleDeferred = computed(() => deferred.value.filter(isStale))
   const freshDeferred = computed(() => deferred.value.filter(t => !isStale(t)))
@@ -229,6 +230,9 @@ export const useApp = defineStore('app', () => {
   // ---- «↷ Перенести»: завтра / на выходные (суббота) / на следующую неделю (понедельник), от сегодняшнего дня;
   // время начала не меняется. Каждый перенос записывается в историю задачи (postpones)
   const postponesReady = computed(() => data.value.postponesReady !== false)
+  const deadlineReady = computed(() => data.value.deadlineReady !== false)
+  const eveningReady = computed(() => data.value.eveningReady !== false)
+  const anytimeReady = computed(() => data.value.anytimeReady !== false)
   const priorityReady = computed(() => data.value.priorityReady !== false)
   const complexityReady = computed(() => data.value.complexityReady !== false)
   const overloadByDay = computed(() => dayOverloads(data.value.tasks))
@@ -264,6 +268,9 @@ export const useApp = defineStore('app', () => {
       error.value = `В этот день уже есть «${t.title}» по тому же повтору — перенести нельзя.`; return null
     }
     const patch: Partial<NewTask> = { due_date: to, ...(t.status === 'inbox' ? { status: 'planned' as const } : {}) }
+    // перенесли на другой день — пометка «Вечером» снимается
+    if (t.evening && eveningReady.value) patch.evening = false
+    if (t.anytime && anytimeReady.value) patch.anytime = false
     // своё время: без времени — напоминать не о чем
     if (custom) Object.assign(patch, { start_time: time, ...(time ? {} : { remind_before_minutes: null }) })
     if (postponesReady.value) patch.postpones = [...(t.postpones ?? []), { from: t.due_date, to, at: new Date().toISOString() }]
@@ -550,14 +557,20 @@ export const useApp = defineStore('app', () => {
     // у задачи впервые появилось время (например, перенесли на конкретное время) — напоминание как у новой
     if (patch.start_time && !('remind_before_minutes' in patch) && cur && !cur.start_time && cur.remind_before_minutes == null) patch = { ...patch, remind_before_minutes: DEFAULT_REMIND }
     // выполнили задачу, по которой идёт таймер, — останавливаем его: время записывается до этого момента
+    // Оптимистично: меняем задачу на экране сразу (статус, дата, время, напоминание), база догоняет; при ошибке откатываем
+    const OPT = ['deadline', 'evening', 'anytime', 'status', 'due_date', 'start_time', 'remind_before_minutes', 'postpones'] as const
+    const live = data.value.tasks.find(t => t.id === id)
+    const snap: Record<string, unknown> = {}
+    if (live) for (const k of OPT) if (k in patch) { snap[k] = (live as unknown as Record<string, unknown>)[k]; (live as unknown as Record<string, unknown>)[k] = (patch as Record<string, unknown>)[k] }
     if (patch.status === 'done' && !wasDone && running.value?.task_id === id) await stopTimer()
     const task = await guard(() => repo.updateTask(id, patch))
+    if (!task && live) Object.assign(live, snap)
     if (task) {
       const i = data.value.tasks.findIndex(t => t.id === id)
       if (i >= 0) data.value.tasks[i] = task
       if (wasDone !== (task.status === 'done')) { await syncWishWithTask(task); await syncMonthlyWithTask(task) }
       // выполнили повторяющуюся задачу — следующая могла создаться (режим «после выполнения»)
-      if (patch.status === 'done' && task.recurrence_id) await load()
+      if (patch.status === 'done' && task.recurrence_id) { if (holdReloads.value) await load(); else void reloadQuietly() }
       syncGoogleSoon()
     }
   }
@@ -937,6 +950,7 @@ export const useApp = defineStore('app', () => {
   /** Показывать ли в интерфейсе: база готова и модуль не выключен */
   const showBudget = computed(() => budgetReady.value && modOn('budget'))
   const showComplexity = computed(() => complexityReady.value && modOn('complexity'))
+  const showTimeBudget = computed(() => modOn('time'))
   const showCycle = computed(() => cycleReady.value && modOn('cycle'))
   const showPriority = computed(() => priorityReady.value && modOn('priority'))
 
@@ -993,6 +1007,10 @@ export const useApp = defineStore('app', () => {
   async function addProject(sphereId: string, name: string) {
     const p = await guard(() => repo.addProject(sphereId, name)); if (p) data.value.projects.push(p as Project)
     return (p as Project | undefined) ?? null
+  }
+  async function setProjectNote(id: string, note: string | null) {
+    const ok = await guard(async () => { await repo.setProjectNote(id, note); return true })
+    const p = data.value.projects.find(x => x.id === id); if (ok && p) p.note = note
   }
   async function renameProject(id: string, name: string) {
     const ok = await guard(async () => { await repo.renameProject(id, name); return true })
@@ -1329,7 +1347,19 @@ export const useApp = defineStore('app', () => {
 
   /** Отметка привычки; day — другой день (например, вечерняя таблетка, отмеченная после полуночи) */
   async function bumpHabit(h: Habit, delta: number, day: string = today.value) {
+    // Оптимистично: отметка видна сразу, не дожидаясь ответа базы (при ошибке возвращаем как было)
+    const entries = data.value.habitEntries
+    const idx0 = entries.findIndex(x => x.habit_id === h.id && x.entry_date === today.value)
+    const prevValue = idx0 >= 0 ? entries[idx0].value : 0
+    if (day === today.value) {
+      const v = Math.max(0, prevValue + delta)
+      if (idx0 >= 0) entries[idx0] = { ...entries[idx0], value: v }; else entries.push({ habit_id: h.id, entry_date: today.value, value: v })
+    }
     const e = await guard(() => repo.bumpHabit(h.id, delta, day)) as HabitEntry | undefined
+    if (!e && day === today.value) {
+      const j = data.value.habitEntries.findIndex(x => x.habit_id === h.id && x.entry_date === today.value)
+      if (j >= 0) { if (idx0 < 0) data.value.habitEntries.splice(j, 1); else data.value.habitEntries[j] = { ...data.value.habitEntries[j], value: prevValue } }
+    }
     if (!e) return false
     if (day !== today.value) return true  // в памяти держим только сегодняшние отметки
     const list = data.value.habitEntries
@@ -1470,9 +1500,9 @@ export const useApp = defineStore('app', () => {
 
   return {
     user, ready, loading, error, data, now, today, spheres, inbox, running, runningSeconds, runningTitle,
-    nudgeActive, forgotten, weekMinutes, monthMinutes, otherWeekMinutes, otherMonthMinutes, taskSeconds, sphereById, archivedSpheres, archiveSphere, restoreSphere, projectById, projectsOf, archivedProjectsOf, archiveProject, restoreProject, monthlyReady, thisMonth, monthlyItems, monthlyDone, monthlyTask, addMonthlyItem, updateMonthlyItem, removeMonthlyItem, reorderMonthlyItems, toggleMonthlyItem, monthlyToTask, booksReady, books, readingBooks, queueBooks, doneBooks, droppedBooks, bookDetailsReady, dropBook, setBookStatus, addBook, updateBook, removeBook, reorderBooks, checklistSyncReady, copySubtasksToNext, setChecklistSync, nextAfterRemoving, removeOccurrence, removeOccurrenceAndRule, taskToWish, taskToBook, taskToMovie, taskToShopping, shoppingReady, shoppingItems, shoppingTag, toBuyItems, boughtItems, shoppingTasks, boughtTasks, addShoppingItem, updateShoppingItem, toggleShoppingItem, removeShoppingItems, reorderShoppingItems, saveShoppingTag, moviesReady, movies, queueMovies, watchedMovies, movieDetailsReady, toggleMovieFavorite, addMovie, updateMovie, removeMovie, reorderMovies, watchMovie, requeueMovie, addMovieNote, removeMovieNote, startBook, finishBook, requeueBook, addBookNote, removeBookNote, wishesReady, wishes, activeWishes, fulfilledWishes, wishCategories, addWish, updateWish, removeWish, reorderWishes, wishToTask, journalReady, journal, journalFor, saveJournal, modulesReady, hiddenModules, modOn, setModule, showBudget, showComplexity, showCycle, showPriority, colorsReady, hasOwnColors, sphereColors, saveSphereColors, recolorSpheres, moveProject, sphereToProject, addProject, renameProject, removeProject, setTaskSphere, setTaskNoDate, setTaskProject, habitValue, habitIsDone, reorderHabits, reorderSpheres, reorderProjects, addDays,
+    nudgeActive, forgotten, weekMinutes, monthMinutes, otherWeekMinutes, otherMonthMinutes, taskSeconds, sphereById, archivedSpheres, archiveSphere, restoreSphere, projectById, projectsOf, archivedProjectsOf, archiveProject, restoreProject, monthlyReady, thisMonth, monthlyItems, monthlyDone, monthlyTask, addMonthlyItem, updateMonthlyItem, removeMonthlyItem, reorderMonthlyItems, toggleMonthlyItem, monthlyToTask, booksReady, books, readingBooks, queueBooks, doneBooks, droppedBooks, bookDetailsReady, dropBook, setBookStatus, addBook, updateBook, removeBook, reorderBooks, checklistSyncReady, copySubtasksToNext, setChecklistSync, nextAfterRemoving, removeOccurrence, removeOccurrenceAndRule, taskToWish, taskToBook, taskToMovie, taskToShopping, shoppingReady, shoppingItems, shoppingTag, toBuyItems, boughtItems, shoppingTasks, boughtTasks, addShoppingItem, updateShoppingItem, toggleShoppingItem, removeShoppingItems, reorderShoppingItems, saveShoppingTag, moviesReady, movies, queueMovies, watchedMovies, movieDetailsReady, toggleMovieFavorite, addMovie, updateMovie, removeMovie, reorderMovies, watchMovie, requeueMovie, addMovieNote, removeMovieNote, startBook, finishBook, requeueBook, addBookNote, removeBookNote, wishesReady, wishes, activeWishes, fulfilledWishes, wishCategories, addWish, updateWish, removeWish, reorderWishes, wishToTask, journalReady, journal, journalFor, saveJournal, modulesReady, hiddenModules, modOn, setModule, showBudget, showComplexity, showCycle, showPriority, showTimeBudget, colorsReady, hasOwnColors, sphereColors, saveSphereColors, recolorSpheres, moveProject, sphereToProject, addProject, renameProject, removeProject, setTaskSphere, setTaskNoDate, setTaskProject, habitValue, habitIsDone, reorderHabits, reorderSpheres, reorderProjects, addDays,
     staleDays, setStaleDays, deferred, staleDeferred, freshDeferred, snoozeTask,
-    tagsReady, budgetReady, orderReady, reorderTasks, subtasksReady, priorityReady, complexityReady, overloadOn, setCardCloser, requestCloseTask, requestCloseHabit, postponesReady, postponeTarget, postponeTask, postponeSheetId, openPostponeSheet, closePostponeSheet, notice, showNotice, syncing, holdReloads, setSubtasks, allTags, renameTag, searchQuery, openSearch, closeSearch,
+    tagsReady, budgetReady, orderReady, reorderTasks, subtasksReady, anytime, anytimeReady, setProjectNote, deadlineReady, eveningReady, priorityReady, complexityReady, overloadOn, setCardCloser, requestCloseTask, requestCloseHabit, postponesReady, postponeTarget, postponeTask, postponeSheetId, openPostponeSheet, closePostponeSheet, notice, showNotice, syncing, holdReloads, setSubtasks, allTags, renameTag, searchQuery, openSearch, closeSearch,
     cycleReady, cycleSettings, cycleCourses, cycleStartList, currentCycleStart, cycleDayOf, cycleNo, pillCourseOn, setPeriod, setCycleNote, setCycleSummary,
     markCycleStart, moveCycleStart, unmarkCycleStart, recalcCurrentCourse, saveCycleSettings, syncPillHabits, pillMarks, isPillHabit, habitActiveOn, inactiveHabits,
     plannedTodayMinutes, freeTodayMinutes, resumedAfterIdle, init, load, refresh, refreshTick, signIn, signUp, signOut, addTask, updateTask, toggleDone, removeTask, addSphere, updateSphere, sphereNameTaken, addHabit, updateHabit, removeHabit, habitDays, habitStatusOf, dueHabits, laterHabits, habitDetailId, openHabit, closeHabit,

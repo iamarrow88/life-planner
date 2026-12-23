@@ -2,57 +2,67 @@
 @tailwind components;
 @tailwind utilities;
 
-:root { color-scheme: light; }
+:root {
+  color-scheme: light dark;
+  --bg: 246 245 250; --card: 255 255 255; --ink: 31 27 46; --mute: 107 103 125; --line: 233 230 241;
+  --accent: 109 74 214; --accent-soft: 242 237 253; --accent-deep: 59 42 134; --success: 29 112 82; --success-soft: 225 243 235;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: 20 19 27; --card: 31 29 42; --ink: 238 236 246; --mute: 160 155 180; --line: 53 49 70;
+    --accent: 167 143 246; --accent-soft: 49 41 77; --accent-deep: 214 202 255; --success: 82 201 156; --success-soft: 24 55 44;
+  }
+}
 html, body, #app { height: 100%; }
-/* «Стекло»: под полупрозрачными панелями — размытые цветные пятна. Прокручивается main, поэтому фон стоит на месте */
+/* Спокойный светлый фон, как в Things: почти белый, с едва заметным фиолетово-розовым отсветом сверху */
 body {
   @apply text-ink font-sans antialiased; -webkit-tap-highlight-color: transparent;
-  background-color: #ECE8FA;
+  background-color: rgb(var(--bg));
   background-image:
-    radial-gradient(38rem 30rem at 8% -4%, rgb(167 139 250 / 0.55), transparent 62%),
-    radial-gradient(34rem 28rem at 100% 12%, rgb(125 211 252 / 0.45), transparent 62%),
-    radial-gradient(40rem 32rem at 78% 104%, rgb(244 182 215 / 0.55), transparent 62%),
-    radial-gradient(30rem 26rem at -6% 82%, rgb(165 180 252 / 0.5), transparent 62%);
+    radial-gradient(40rem 22rem at 0% -6%, rgb(124 92 230 / 0.10), transparent 70%),
+    radial-gradient(36rem 20rem at 100% -4%, rgb(228 86 158 / 0.08), transparent 70%);
+  background-attachment: fixed;
 }
 button { @apply cursor-pointer; }
 
 @layer components {
-  /* Карточка — матовое стекло: полупрозрачная, со светлой рамкой и бликом по верхнему краю.
-     Без backdrop-filter: под ней плавный фон, размытие было бы незаметно, а прокрутку на телефоне замедлило бы */
-  .card { @apply rounded-[1.25rem] border border-white/70 bg-white/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_8px_30px_rgba(76,58,160,0.10)]; }
-  /* Стекло с размытием — для того, под чем движется содержимое: панели, всплывающие меню, липкие шапки */
-  .glass { @apply border border-white/70 bg-white/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_8px_30px_rgba(76,58,160,0.14)] backdrop-blur-xl backdrop-saturate-150; }
-  .glass-pop { @apply rounded-2xl border border-white/80 bg-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,1),0_12px_36px_rgba(49,36,120,0.22)] backdrop-blur-xl backdrop-saturate-150; }
-  /* Затемнение под окном: сиреневая дымка с размытием вместо чёрного */
-  .backdrop { background-color: rgb(42 33 92 / 0.28); @apply backdrop-blur-[6px]; }
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold transition active:scale-[0.98] disabled:opacity-50; }
-  /* Главная кнопка: лавандовый тон чуть плотнее мягкой, тёмный текст — без яркой заливки */
-  .btn-primary { @apply btn bg-[#CFC9E8] text-accent-deep ring-1 ring-inset ring-accent/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_2px_8px_rgba(107,99,163,0.12)] hover:bg-[#C6BFE3]; }
-  /* Мягкая кнопка: светлый лавандовый тон вместо яркой заливки — для «+» в формах добавления */
-  .btn-soft { @apply btn bg-[#DCD8EE] text-accent-deep shadow-[inset_0_1px_0_rgba(255,255,255,0.6)] hover:bg-[#D2CDE9]; }
-  .btn-ghost { @apply btn border border-white/80 bg-white/60 text-accent shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] hover:bg-white/80; }
-  .input { @apply w-full rounded-2xl border border-white/80 bg-white/75 px-3.5 py-2.5 text-[15px] outline-none focus:border-accent focus:bg-white focus:ring-2 focus:ring-accent/20; }
-  .chip { @apply inline-flex items-center gap-1 rounded-full border border-white/80 bg-white/65 px-3 py-1 text-xs font-medium text-mute transition; }
-  .chip-on { @apply border-accent/30 bg-accent-soft text-accent-deep shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]; }
+  /* Карточка — белая, с тонкой рамкой и мягкой тенью */
+  .card { @apply rounded-2xl border border-line bg-card shadow-[0_1px_2px_rgba(31,27,46,0.04),0_6px_20px_rgba(31,27,46,0.05)]; }
+  /* Панели и липкие шапки: белое с лёгким размытием */
+  .glass { @apply border border-line bg-card/85 shadow-[0_1px_2px_rgba(31,27,46,0.04),0_8px_24px_rgba(31,27,46,0.08)] backdrop-blur-xl backdrop-saturate-150; }
+  .glass-pop { @apply rounded-2xl border border-line bg-card/95 shadow-[0_12px_40px_rgba(31,27,46,0.18)] backdrop-blur-xl backdrop-saturate-150; }
+  .backdrop { background-color: rgb(10 8 20 / 0.36); @apply backdrop-blur-[4px]; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition active:scale-[0.98] disabled:opacity-50; }
+  /* Главная кнопка — градиент фиолетовый → розовый */
+  .btn-primary { @apply btn bg-brand text-white shadow-[0_2px_10px_rgba(124,92,230,0.30)] hover:brightness-105; }
+  .btn-soft { @apply btn bg-accent-soft text-accent-deep hover:brightness-95; }
+  .btn-ghost { @apply btn border border-line bg-card text-accent hover:bg-accent-soft; }
+  .input { @apply w-full rounded-xl border border-line bg-card px-3.5 py-2.5 text-[15px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/20; }
+  .chip { @apply inline-flex items-center gap-1 rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-mute transition; }
+  .chip-on { @apply border-transparent bg-accent-soft text-accent-deep; }
   /* Пастельные плитки с показателями */
-  .tile { @apply rounded-2xl border border-white/70 p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]; }
-  .tile-violet { background-color: rgb(237 233 254 / 0.75); }
-  .tile-pink { background-color: rgb(252 231 243 / 0.75); }
-  .tile-mint { background-color: rgb(225 243 235 / 0.75); }
-  .tile-amber { background-color: rgb(254 243 220 / 0.75); }
+  .tile { @apply rounded-2xl border border-line p-2; }
+  .tile-violet { background-color: #F2EDFD; }
+  .tile-pink { background-color: #FDEEF6; }
+  .tile-mint { background-color: #E8F6EF; }
+  .tile-amber { background-color: #FEF5E3; }
+  /* Кружок выполнения: градиент и короткая «пружинка» при отметке */
+  .check-done { animation: check-pop 0.28s ease-out; }
 }
+@keyframes check-pop { 0% { transform: scale(0.82); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .check-done { animation: none; } }
 /* Подпись внутри выбранного чипа — в тон ему */
-.chip-on .text-mute { color: rgb(63 56 114 / 0.75); }
+.chip-on .text-mute { color: rgb(var(--accent-deep) / 0.75); }
 /* День календаря, над которым держат перетаскиваемую задачу */
 [data-drop-target] { @apply ring-2 ring-accent bg-accent-soft; }
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
 
 /* Кто просит меньше прозрачности (настройка системы) или браузер не умеет размывать — стекло почти непрозрачное */
 @media (prefers-reduced-transparency: reduce) {
-  .card, .glass, .glass-pop { background-color: rgb(255 255 255 / 0.94); }
+  .card, .glass, .glass-pop { background-color: rgb(var(--card) / 0.94); }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass, .glass-pop { background-color: rgb(255 255 255 / 0.94); }
+  .glass, .glass-pop { background-color: rgb(var(--card) / 0.94); }
 }
 
 /* Печать истории циклов: на бумагу попадает только блок .print-area, остальное приложение (меню, плашки, календарь) скрыто */
@@ -81,3 +91,20 @@ button { @apply cursor-pointer; }
 }
 /* во «Входящих» под строкой есть ряд кнопок, низ блока скругляет сама карточка */
 li.card > .task-pri { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+
+/* Тёмная тема: пастельные подложки и тёмный текст предупреждений заменяются на приглушённые и светлые */
+@media (prefers-color-scheme: dark) {
+  .bg-amber-50, .bg-amber-50\/95 { background-color: #3a2f16; }
+  .bg-red-50, .bg-red-50\/95 { background-color: #3d2028; }
+  .text-amber-600, .text-amber-700, .text-amber-800, .text-amber-900 { color: #f4c76b; }
+  .text-red-600, .text-red-700, .text-red-800 { color: #ff8a98; }
+  .border-amber-100, .border-amber-300 { border-color: #6b5524; }
+  .border-red-100 { border-color: #6b2f3b; }
+  .tile-violet { background-color: #2d2746; } .tile-pink { background-color: #3d2336; }
+  .tile-mint { background-color: #1b352c; } .tile-amber { background-color: #3a2f16; }
+  .bg-brand-soft { background-image: linear-gradient(135deg, #2d2746 0%, #3d2336 100%); }
+  .task-pri-1, :has(> .task-pri-1.flex-1), li.card:has(> .task-pri-1) { background-color: #452329; }
+  .task-pri-2, :has(> .task-pri-2.flex-1), li.card:has(> .task-pri-2) { background-color: #452f1c; }
+  .task-pri-3, :has(> .task-pri-3.flex-1), li.card:has(> .task-pri-3) { background-color: #403a18; }
+}
+@media print { :root { --bg: 255 255 255; --card: 255 255 255; --ink: 0 0 0; --mute: 80 80 80; --line: 210 210 210; } }

@@ -1,13 +1,10 @@
 <script setup lang="ts">
+import { useAddContext } from '../lib/quickAdd'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useApp } from '../stores/app'
 import { addDays, dayOf, shortDate, weekStart } from '../lib/time'
 import TaskRow from '../components/TaskRow.vue'
-import AutoTextarea from '../components/AutoTextarea.vue'
-import EstimateInput from '../components/EstimateInput.vue'
-import ComplexityPicker from '../components/ComplexityPicker.vue'
 import DoneBlock from '../components/DoneBlock.vue'
-import QuickTags from '../components/QuickTags.vue'
 import TagBar from '../components/TagBar.vue'
 import TaskFilter from '../components/TaskFilter.vue'
 import { useTaskFilter } from '../lib/taskFilter'
@@ -18,17 +15,7 @@ import SettingsLink from '../components/SettingsLink.vue'
 const app = useApp()
 /** «Ещё ▾» у задачи: только если включён хоть один раздел, куда её можно отправить */
 const moreAvailable = computed(() => ([['wishes', app.wishesReady], ['books', app.booksReady], ['movies', app.moviesReady], ['shopping', app.shoppingReady]] as const).some(([k, ready]) => ready && app.modOn(k)))
-const text = ref('')
-const estimate = ref<number | null>(null)
-const complexity = ref<number | null>(null)
 
-async function add() {
-  const title = text.value.trim()
-  if (!title) return
-  const est = estimate.value, level = complexity.value
-  text.value = ''; estimate.value = null; complexity.value = null
-  await app.addTask({ title, status: 'inbox', estimate_minutes: est, complexity: level, ...newTaskFields() })
-}
 // ---- Отложено без даты: залежавшиеся — наверху основного списка с вопросом «решить?», остальные — в свёрнутом блоке внизу
 // отбор по сфере / проекту — свой у «Входящих»
 const { filter, active: filterOn, match, newTaskFields } = useTaskFilter('inbox')
@@ -118,6 +105,8 @@ function pickedDate(id: string, e: Event) {
   const el = e.target as HTMLInputElement
   if (el.value) { choosing.value = { id, date: el.value }; el.value = '' }
 }
+// что подставить в новую задачу по кнопке «+»
+useAddContext(() => newTaskFields())
 </script>
 
 <template>
@@ -128,17 +117,7 @@ function pickedDate(id: string, e: Event) {
   </h1>
   <p class="mb-4 text-sm text-mute">Всё, что не хочется держать в голове. Разберёшь потом.</p>
 
-  <form class="mb-5 flex flex-wrap items-start gap-2" @submit.prevent="add">
-    <AutoTextarea v-model="text" single-line :maxlength="500" class="!w-auto min-w-[12rem] flex-1" placeholder="Что нужно запомнить?" autofocus @submit="add" />
-    <EstimateInput v-model="estimate" />
-    <ComplexityPicker v-model="complexity" />
-    <button class="btn-primary shrink-0" :disabled="!text.trim()">Добавить</button>
-    <!-- Отбор по сфере / проекту, за ним 🏷 — одной строкой; если места нет, теги переносятся ниже -->
-    <div class="flex w-full flex-wrap items-start gap-2">
-      <TaskFilter v-model="filter" class="!mb-0 min-w-0" />
-      <QuickTags v-model="text" large class="!w-auto min-w-0 max-w-full" />
-    </div>
-  </form>
+  <TaskFilter v-model="filter" />
   <TagBar v-model="filter.tags" :scope="filter" />
 
   <div v-if="!rows.length && !app.loading" class="card p-8 text-center text-mute">

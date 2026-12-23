@@ -48,9 +48,12 @@ export type HabitKind = 'timer' | 'plain' | 'counter'
 export interface Sphere { id: string; name: string; color: string; weekly_goal_minutes: number; description?: string | null }
 export type SpherePatch = Partial<Pick<Sphere, 'name' | 'color' | 'description' | 'weekly_goal_minutes'>>
 /** Проект всегда лежит внутри сферы; задача может быть без проекта */
-export interface Project { id: string; sphere_id: string; name: string; status?: 'active' | 'done' | 'archived' }
+export interface Project { id: string; sphere_id: string; name: string; status?: 'active' | 'done' | 'archived'; note?: string | null }
 export interface Task {
   id: string; title: string; status: TaskStatus
+  deadline?: string | null               // крайний срок (planner_things.sql)
+  evening?: boolean                      // «Вечером» в дне выполнения (planner_things.sql)
+  anytime?: boolean                      // без даты, но «В любое время», а не «Когда-нибудь»
   sphere_id: string | null; project_id?: string | null; due_date: string | null; start_time: string | null
   estimate_minutes: number | null; done_at: string | null; recurrence_id?: string | null
   note?: string | null                    // описание задачи
@@ -178,8 +181,12 @@ export interface Snapshot {
   postponesReady?: boolean      // false — в базе ещё нет истории переносов (не выполнен planner_task_postpone.sql)
   checklistSyncReady?: boolean   // false — в базе нет настройки подзадач (не выполнен planner_recurrence_checklist.sql)
   subtasksReady?: boolean       // false — в базе ещё нет подзадач (не выполнен planner_subtasks.sql)
+  deadlineReady?: boolean       // false — не выполнен planner_things.sql
+  eveningReady?: boolean
+  anytimeReady?: boolean
 }
 export interface NewTask {
+  deadline?: string | null; evening?: boolean; anytime?: boolean
   title: string; status: TaskStatus; sphere_id?: string | null; project_id?: string | null
   recurrence_id?: string | null
   due_date?: string | null; start_time?: string | null; estimate_minutes?: number | null
@@ -266,6 +273,7 @@ export interface Repo {
   updateSphere(id: string, patch: SpherePatch): Promise<Sphere>
   addProject(sphereId: string, name: string): Promise<Project>
   renameProject(id: string, name: string): Promise<void>
+  setProjectNote(id: string, note: string | null): Promise<void>
   /** Перенос проекта в другую сферу; задачи, привычки и время переезжают вместе с ним (триггер в базе) */
   moveProject(id: string, sphereId: string): Promise<void>
   /** Сфера становится проектом в сфере targetId (всё её содержимое — туда же); возвращает id нового проекта */

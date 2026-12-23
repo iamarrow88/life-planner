@@ -2,7 +2,10 @@
 import { computed, ref, watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import { useApp } from './stores/app'
-import NavIcon from './components/NavIcon.vue'
+import NavList from './components/NavList.vue'
+import QuickAddSheet from './components/QuickAddSheet.vue'
+import AddListSheet from './components/AddListSheet.vue'
+import { addListOpen, quickAddOpen } from './lib/quickAdd'
 import TimerBar from './components/TimerBar.vue'
 import TimeEditor from './components/TimeEditor.vue'
 import LongTimerFix from './components/LongTimerFix.vue'
@@ -33,22 +36,13 @@ watch([() => route.query.task, () => app.ready, () => app.user], ([id]) => {
 void initNative(app, router)
 // сайт: убирать из шторки push-уведомления о том, что уже сделано
 if (!isNative) initWebNotificationCleanup(app, () => !!app.reviewFor(weekStart(app.today))?.completed_at)
-const allTabs = [
-  { to: '/inbox', label: 'Входящие', icon: 'inbox' },
-  { to: '/today', label: 'Сегодня', icon: 'today' },
-  { to: '/diary', label: 'Дневник', icon: 'diary' },
-  { to: '/spheres', label: 'Сферы', icon: 'spheres' },
-  { to: '/misc', label: 'Списки', icon: 'misc' },
-] as const
-/** Вкладка «Дневник» — только если модуль включён */
-const tabs = computed(() => allTabs.filter(t => t.to !== '/diary' || app.modOn('diary')))
-/** Разделы без своей вкладки: пока они открыты, подсвечена вкладка, из которой в них приходят */
-const parentTab = computed(() => (route.path === '/review' ? (app.modOn('diary') ? '/diary' : '/spheres') : ['/wishes', '/library', '/movies', '/shopping', '/monthly'].includes(route.path) ? '/misc' : null))
 const showShell = computed(() => !!app.user && route.path !== '/login')
-const badge = computed(() => app.inbox.length + app.staleDeferred.length)
 /** Прокручиваемая часть экрана: на ней работает «потяни вниз — обновится» */
 const mainEl = ref<HTMLElement | null>(null)
+/** «Назад» в шапке на телефоне: на предыдущий экран, а если его нет (открыли по ссылке) — на главный список */
+const goBack = () => (window.history.state?.back ? router.back() : void router.push('/'))
 async function logout() { await app.signOut(); router.push('/login') }
+const hasFab = computed(() => ['/today', '/inbox', '/upcoming', '/anytime', '/someday'].includes(route.path) || route.path.startsWith('/projects/'))
 </script>
 
 <template>
@@ -56,19 +50,16 @@ async function logout() { await app.signOut(); router.push('/login') }
   <RouterView v-else-if="!showShell" />
   <div v-else class="flex h-full flex-col md:flex-row">
     <!-- Боковое меню на ПК -->
-    <aside class="glass m-3 mr-0 hidden w-60 shrink-0 flex-col rounded-[1.75rem] p-4 md:flex">
-      <div class="mb-6 flex items-center gap-2 px-2 text-lg font-bold text-accent-deep">
+    <aside class="glass m-3 mr-0 hidden w-72 shrink-0 flex-col rounded-[1.75rem] p-3 md:flex">
+      <div class="mb-4 flex items-center gap-2 px-2 text-lg font-bold text-accent-deep">
         <img :src="logo" alt="" class="h-8 w-8" /> KolaApp
       </div>
-      <nav class="flex flex-col gap-1">
-        <RouterLink v-for="t in tabs" :key="t.to" :to="t.to"
-          class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium text-mute hover:bg-accent-soft"
-          :class="t.to === parentTab && '!bg-accent-soft !text-accent'" active-class="!bg-accent-soft !text-accent">
-          <NavIcon :name="t.icon" />
-          <span class="flex-1">{{ t.label }}</span>
-          <span v-if="t.to === '/inbox' && badge" class="rounded-full bg-white/90 px-2 text-xs font-semibold text-accent-deep ring-1 ring-accent/25">{{ badge }}</span>
-        </RouterLink>
-      </nav>
+      <button class="btn-primary mb-3 w-full" data-test="side-add" @click="quickAddOpen = true">+ Новая задача</button>
+      <button type="button" class="mb-3 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-line text-sm text-mute" @click="app.openSearch('')">Найти что угодно</button>
+      <div class="-mx-1 min-h-0 flex-1 overflow-y-auto px-1"><NavList /></div>
+      <button type="button" class="flex shrink-0 items-center gap-3 border-t border-line px-3 py-2.5 text-[15px] font-medium text-mute hover:text-accent" data-test="side-add-list" @click="addListOpen = true">
+        <span class="w-[22px] text-center text-xl leading-none">+</span>Добавить список
+      </button>
       <RouterLink to="/more" class="mt-auto flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium text-mute hover:bg-accent-soft" active-class="!bg-accent-soft !text-accent" data-test="side-settings">
         <NavIcon name="more" /> Настройки
       </RouterLink>
@@ -81,35 +72,34 @@ async function logout() { await app.signOut(); router.push('/login') }
 
     <main ref="mainEl" class="relative min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
       <PullToRefresh :target="mainEl" />
+      <div v-if="route.path !== '/'" class="sticky top-0 z-10 flex h-12 items-center bg-bg/90 px-2 backdrop-blur md:hidden">
+        <button type="button" class="flex items-center gap-1 rounded-xl px-2 py-1.5 text-[17px] font-medium text-accent" data-test="back" @click="goBack">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7" /></svg>Назад
+        </button>
+      </div>
       <TimerBar />
       <div v-if="repo.mode === 'demo'" class="bg-amber-50 px-4 py-2 text-xs text-amber-900">
         <b>Демо-режим:</b> данные хранятся только в этом браузере, входа и регистрации нет.
         <template v-if="supabaseProblems.length"><br />Supabase не подключён: <b>{{ supabaseProblems.join('; ') }}</b>. Проверь файл <code>.env</code> (рядом с package.json) и перезапусти <code>npm run dev</code>.</template>
         <template v-else> Подключи Supabase — см. README.</template>
       </div>
-      <div class="mx-auto w-full max-w-3xl px-4 pb-28 pt-5 md:px-8 md:pb-10 md:pt-8">
+      <div class="mx-auto w-full max-w-3xl px-4 pb-28 pt-5 md:px-8 md:pb-10 md:pt-8" :class="route.path === '/' && '!pt-3'">
         <div v-if="app.error" class="mb-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{{ app.error }}</div>
         <RouterView />
       </div>
     </main>
 
+    <!-- «+» на списках задач (на главном экране он в нижней панели, на компьютере — в боковом меню) -->
+    <button v-if="hasFab" type="button" class="fixed bottom-[calc(env(safe-area-inset-bottom)+1.25rem)] right-5 z-20 grid h-14 w-14 place-items-center rounded-full bg-brand text-3xl leading-none text-white shadow-[0_6px_20px_rgba(124,92,230,0.45)] transition active:scale-95 md:hidden" aria-label="Новая задача" data-test="list-fab" @click="quickAddOpen = true">+</button>
     <PostponeSheet />
-    <p v-if="app.notice" role="status" class="fixed inset-x-4 bottom-20 z-40 mx-auto max-w-sm rounded-xl bg-ink px-4 py-2.5 text-center text-sm text-white shadow-lg md:bottom-6" data-test="notice">{{ app.notice }}</p>
+    <p v-if="app.notice" role="status" class="fixed inset-x-4 bottom-20 z-40 mx-auto max-w-sm rounded-xl bg-ink px-4 py-2.5 text-center text-sm text-bg shadow-lg md:bottom-6" data-test="notice">{{ app.notice }}</p>
     <TaskSearch />
     <TaskDetail />
     <HabitDetail />
     <TimeEditor />
     <LongTimerFix />
 
-    <!-- Нижняя панель на телефоне -->
-    <nav class="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-20 flex gap-0.5 rounded-[1.75rem] glass p-1 md:hidden">
-      <RouterLink v-for="t in tabs" :key="t.to" :to="t.to"
-        class="relative flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-3xl py-1.5 text-[11px] font-medium text-mute transition"
-        :class="t.to === parentTab && '!bg-accent-soft !text-accent'" active-class="!bg-accent-soft !text-accent">
-        <NavIcon :name="t.icon" />
-        {{ t.label }}
-        <span v-if="t.to === '/inbox' && badge" class="absolute right-[22%] top-0.5 rounded-full bg-white px-1.5 text-[10px] font-semibold text-accent-deep ring-1 ring-accent/30">{{ badge }}</span>
-      </RouterLink>
-    </nav>
+    <QuickAddSheet />
+    <AddListSheet />
   </div>
 </template>

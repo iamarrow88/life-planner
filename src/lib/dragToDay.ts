@@ -30,7 +30,7 @@ export function dragToDay(container: HTMLElement, getOpts: () => DragToDayOption
     const ghost = row.cloneNode(true) as HTMLElement
     Object.assign(ghost.style, {
       position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', zIndex: '50', pointerEvents: 'none',
-      background: '#fff', borderRadius: '12px', boxShadow: '0 8px 24px rgba(0,0,0,.18)', opacity: '0.95',
+      background: 'rgb(var(--card))', borderRadius: '12px', boxShadow: '0 8px 24px rgba(0,0,0,.18)', opacity: '0.95',
     })
     document.body.appendChild(ghost)
     row.style.opacity = '0.4'

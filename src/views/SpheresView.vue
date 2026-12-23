@@ -178,16 +178,16 @@ async function save() {
   <section class="card mb-4 p-4" data-test="balance">
     <div class="mb-1 flex items-center justify-between gap-2">
       <h2 class="font-semibold">Баланс</h2>
-      <div class="inline-flex rounded-xl border border-line bg-white/70 p-0.5 text-xs font-medium">
-        <button class="rounded-lg px-3 py-1" :class="period === 'week' ? 'bg-white text-accent-deep shadow-[0_1px_4px_rgba(63,56,114,0.15)]' : 'text-mute'" @click="period = 'week'">Неделя</button>
-        <button class="rounded-lg px-3 py-1" :class="period === 'month' ? 'bg-white text-accent-deep shadow-[0_1px_4px_rgba(63,56,114,0.15)]' : 'text-mute'" @click="period = 'month'">Месяц</button>
+      <div class="inline-flex rounded-xl border border-line bg-card/70 p-0.5 text-xs font-medium">
+        <button class="rounded-lg px-3 py-1" :class="period === 'week' ? 'bg-card text-accent-deep shadow-[0_1px_4px_rgba(63,56,114,0.15)]' : 'text-mute'" @click="period = 'week'">Неделя</button>
+        <button class="rounded-lg px-3 py-1" :class="period === 'month' ? 'bg-card text-accent-deep shadow-[0_1px_4px_rgba(63,56,114,0.15)]' : 'text-mute'" @click="period = 'month'">Месяц</button>
       </div>
     </div>
     <SphereWheel v-if="app.spheres.length" :rows="wheelRows" :score="score" @open="openSphere" />
     <p class="mb-3 text-center text-xs text-mute">{{ wheelTotal > 0 ? 'Баланс — насколько ровно время распределено между сферами: 10 — поровну во все.' : 'Запусти таймер на задаче, привычке или сфере — колесо начнёт заполняться.' }}</p>
     <ul class="space-y-2" data-test="balance-list">
       <li v-for="x in wheelRows" :key="x.id">
-        <RouterLink :to="'/spheres/' + x.id" class="flex items-center gap-3 rounded-2xl bg-white/60 px-3 py-2.5 hover:bg-accent-soft" data-test="balance-row">
+        <RouterLink :to="'/spheres/' + x.id" class="flex items-center gap-3 rounded-2xl bg-card/60 px-3 py-2.5 hover:bg-accent-soft" data-test="balance-row">
           <span class="h-3 w-3 shrink-0 rounded-full" :style="{ background: x.color }"></span>
           <span class="min-w-0 flex-1">
             <span class="block truncate text-[15px] font-medium">{{ x.name }}</span>
@@ -207,7 +207,7 @@ async function save() {
     <AutoTextarea v-model="description" :min-rows="2" :maxlength="2000" placeholder="Описание сферы (необязательно)" />
     <div class="flex flex-wrap items-center gap-2">
       <button v-for="c in COLORS" :key="c" type="button" class="h-8 w-8 rounded-full ring-offset-2" :class="color === c && 'ring-2 ring-ink'" :style="{ background: c }" :aria-label="'Цвет ' + c" @click="color = c"></button>
-      <input v-model="color" type="color" class="h-8 w-8 cursor-pointer rounded-full border border-line bg-white/70 p-0.5" aria-label="Свой цвет" title="Свой цвет" />
+      <input v-model="color" type="color" class="h-8 w-8 cursor-pointer rounded-full border border-line bg-card/70 p-0.5" aria-label="Свой цвет" title="Свой цвет" />
     </div>
     <label class="flex items-center gap-3 text-sm text-mute">Цель на неделю, часов
       <input v-model.number="goalHours" type="number" min="0" step="0.5" class="input !w-24" />
@@ -224,22 +224,22 @@ async function save() {
 
   <!-- Подробности: кольцо плана или факта, плитки бюджета времени -->
   <details class="mb-4" :open="openDetails.includes('plan')" data-test="details-plan" @toggle="onToggle('plan', $event)">
-  <summary class="mb-2 cursor-pointer select-none text-sm font-semibold uppercase tracking-wide text-mute">План и бюджет времени</summary>
+  <summary class="mb-2 cursor-pointer select-none text-sm font-semibold uppercase tracking-wide text-mute">{{ app.showTimeBudget ? 'План и бюджет времени' : 'План' }}</summary>
   <div class="card p-5" data-test="time-budget">
     <div class="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs font-medium">
-      <div class="inline-flex rounded-xl border border-line bg-white/70 p-0.5" data-test="ring-view">
-        <button class="rounded-lg px-3 py-1" :class="ringView === 'plan' ? 'bg-white text-accent-deep shadow-[0_1px_4px_rgba(63,56,114,0.15)]' : 'text-mute'" data-test="ring-plan" @click="setRingView('plan')">План</button>
-        <button class="rounded-lg px-3 py-1" :class="ringView === 'fact' ? 'bg-white text-accent-deep shadow-[0_1px_4px_rgba(63,56,114,0.15)]' : 'text-mute'" data-test="ring-fact" @click="setRingView('fact')">Факт</button>
+      <div class="inline-flex rounded-xl border border-line bg-card/70 p-0.5" data-test="ring-view">
+        <button class="rounded-lg px-3 py-1" :class="ringView === 'plan' ? 'bg-card text-accent-deep shadow-[0_1px_4px_rgba(63,56,114,0.15)]' : 'text-mute'" data-test="ring-plan" @click="setRingView('plan')">План</button>
+        <button class="rounded-lg px-3 py-1" :class="ringView === 'fact' ? 'bg-card text-accent-deep shadow-[0_1px_4px_rgba(63,56,114,0.15)]' : 'text-mute'" data-test="ring-fact" @click="setRingView('fact')">Факт</button>
       </div>
-      <div class="inline-flex rounded-xl border border-line bg-white/70 p-0.5">
-        <button class="rounded-lg px-3 py-1" :class="period === 'week' ? 'bg-white text-accent-deep shadow-[0_1px_4px_rgba(63,56,114,0.15)]' : 'text-mute'" @click="period = 'week'">Неделя</button>
-        <button class="rounded-lg px-3 py-1" :class="period === 'month' ? 'bg-white text-accent-deep shadow-[0_1px_4px_rgba(63,56,114,0.15)]' : 'text-mute'" @click="period = 'month'">Месяц</button>
+      <div class="inline-flex rounded-xl border border-line bg-card/70 p-0.5">
+        <button class="rounded-lg px-3 py-1" :class="period === 'week' ? 'bg-card text-accent-deep shadow-[0_1px_4px_rgba(63,56,114,0.15)]' : 'text-mute'" @click="period = 'week'">Неделя</button>
+        <button class="rounded-lg px-3 py-1" :class="period === 'month' ? 'bg-card text-accent-deep shadow-[0_1px_4px_rgba(63,56,114,0.15)]' : 'text-mute'" @click="period = 'month'">Месяц</button>
       </div>
     </div>
     <div class="flex flex-col items-center gap-4 sm:flex-row sm:items-start sm:gap-8">
       <div class="relative h-[190px] w-[190px] shrink-0">
         <svg width="190" height="190" viewBox="0 0 190 190" class="-rotate-90" aria-hidden="true">
-          <circle v-if="!ring.tint.length && !ring.solid.length" cx="95" cy="95" :r="R" fill="none" stroke="#E8E4F3" stroke-width="18" />
+          <circle v-if="!ring.tint.length && !ring.solid.length" cx="95" cy="95" :r="R" fill="none" stroke="rgb(var(--line))" stroke-width="18" />
           <circle v-for="a in ring.tint" :key="'t' + a.key" cx="95" cy="95" :r="R" fill="none" :stroke="a.color" stroke-opacity="0.25" :stroke-width="arcWidth(a)" v-bind="arcStyle(a)"
             :class="arcCls(a)" data-test="ring-tint" @mouseenter="hovered = a.key" @mouseleave="hovered = null" @click="openSphere(a.key)" />
           <circle v-for="a in ring.solid" :key="'s' + a.key" cx="95" cy="95" :r="R" fill="none" :stroke="a.color" :stroke-width="arcWidth(a)" v-bind="arcStyle(a)"
@@ -255,14 +255,14 @@ async function save() {
           </template>
           <template v-else-if="factSpheres.length">
             <div class="text-2xl font-bold leading-tight" :title="hrs(factTotal)">{{ hrsShort(factTotal) }}</div>
-            <div class="text-[11px] leading-tight text-mute">учтено<template v-if="availableNow > 0"><br />из ~{{ hrsShort(availableNow) }}</template></div>
+            <div class="text-[11px] leading-tight text-mute">учтено<template v-if="app.showTimeBudget && availableNow > 0"><br />из ~{{ hrsShort(availableNow) }}</template></div>
           </template>
           <div v-else class="px-8 text-xs leading-tight text-mute">Пока ничего не учтено</div>
         </div>
       </div>
 
       <div class="w-full min-w-0 flex-1">
-        <dl class="grid grid-cols-3 gap-2 text-center sm:text-left">
+        <dl v-if="app.showTimeBudget" class="grid grid-cols-3 gap-2 text-center sm:text-left">
           <div class="tile tile-violet"><dt class="text-[11px] leading-tight text-mute">Время на {{ period === 'week' ? 'неделю' : 'месяц' }}</dt><dd class="mt-0.5 font-semibold" data-test="capacity">{{ hrs(Math.max(0, capacity)) }}</dd></div>
           <div class="tile tile-pink"><dt class="text-[11px] leading-tight text-mute">Занято целями</dt><dd class="mt-0.5 font-semibold" data-test="in-goals">{{ hrs(sumGoals) }}</dd></div>
           <div class="tile tile-mint"><dt class="text-[11px] leading-tight text-mute">Не занято целями</dt><dd class="mt-0.5 font-semibold" :class="notInGoals < 0 && 'text-red-700'" data-test="not-in-goals">{{ notInGoals < 0 ? '−' : '' }}{{ hrs(Math.abs(notInGoals)) }}</dd></div>
@@ -283,9 +283,9 @@ async function save() {
       </div>
     </div>
 
-    <p v-if="capacity <= 0" class="mt-3 text-xs text-amber-700">Сон, текучка и работа занимают всё время периода — проверь значения ниже.</p>
+    <p v-if="app.showTimeBudget && capacity <= 0" class="mt-3 text-xs text-amber-700">Сон, текучка и работа занимают всё время периода — проверь значения ниже.</p>
 
-    <div class="mt-3 border-t border-line pt-3 text-xs text-mute">
+    <div v-if="app.showTimeBudget" class="mt-3 border-t border-line pt-3 text-xs text-mute">
       Из {{ hrs(periodDays.length * 1440) }} вычтено: сон {{ perDayH(app.timeBudget.sleep_minutes_per_day) }}/день · текучка {{ perDayH(app.timeBudget.routine_minutes_per_day) }}/день
       (<RouterLink to="/more" class="font-semibold text-accent">изменить</RouterLink>) ·
       работа {{ hrs(workTotal) }}<template v-if="period === 'week'">
@@ -314,7 +314,7 @@ async function save() {
         <RouterLink :to="'/spheres/' + s.id" class="min-w-0 flex-1 truncate font-semibold hover:text-accent" :title="'Открыть сферу ' + s.name">{{ s.name }} <span class="text-mute">›</span></RouterLink>
         <button class="text-xs font-semibold text-mute hover:text-accent" @click="app.openEditor({ sphere_id: s.id }, s.name)">Править время</button>
         <button class="rounded-full px-3 py-1 text-xs font-semibold transition"
-          :class="app.running?.sphere_id === s.id && !app.running?.task_id && !app.running?.habit_id ? 'bg-[#CFC9E8] text-accent-deep ring-1 ring-accent/30' : 'bg-accent-soft text-accent'"
+          :class="app.running?.sphere_id === s.id && !app.running?.task_id && !app.running?.habit_id ? 'bg-brand text-white' : 'bg-accent-soft text-accent'"
           @click="app.running?.sphere_id === s.id && !app.running?.task_id && !app.running?.habit_id ? app.stopTimer() : app.startTimer({ sphere_id: s.id })">
           <Icon :name="app.running?.sphere_id === s.id && !app.running?.task_id && !app.running?.habit_id ? 'stop' : 'play'" :size="11" /> {{ app.running?.sphere_id === s.id && !app.running?.task_id && !app.running?.habit_id ? 'Стоп' : 'Таймер' }}
         </button>
