@@ -4,7 +4,7 @@ import { computed, watch } from 'vue'
 import type { Router } from 'vue-router'
 import type { useApp } from '../stores/app'
 import { weekStart } from './time'
-import { addListOpen, quickAddOpen } from './quickAdd'
+import { addListOpen, quickAddBack, quickAddOpen } from './quickAdd'
 
 /** true — запущено как приложение для телефона (Android), а не в браузере */
 export const isNative = Capacitor.isNativePlatform()
@@ -38,7 +38,7 @@ export async function initNative(app: ReturnType<typeof useApp>, router: Router)
 
   // «Назад» на Android: сначала закрыть открытое окно, потом вернуться по истории, на главном экране — свернуть приложение
   App.addListener('backButton', ({ canGoBack }) => {
-    if (quickAddOpen.value) { quickAddOpen.value = false; return }
+    if (quickAddOpen.value) return quickAddBack()
     if (addListOpen.value) { addListOpen.value = false; return }
     if (app.postponeSheetId) return app.closePostponeSheet()
     if (app.editor) return app.closeEditor()

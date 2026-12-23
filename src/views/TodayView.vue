@@ -1,19 +1,14 @@
 <script setup lang="ts">
+import { useAddContext } from '../lib/quickAdd'
 import { computed, ref, watch, type Directive } from 'vue'
 import { useApp } from '../stores/app'
 import { addDays, dayOf, fmtMinutes, longDate, shortDate, hhmm, weekStart } from '../lib/time'
 import TaskRow from '../components/TaskRow.vue'
 import HabitRow from '../components/HabitRow.vue'
 import HabitForm from '../components/HabitForm.vue'
-import RecurrenceForm from '../components/RecurrenceForm.vue'
-import AutoTextarea from '../components/AutoTextarea.vue'
-import EstimateInput from '../components/EstimateInput.vue'
-import ComplexityPicker from '../components/ComplexityPicker.vue'
 import DayOverload from '../components/DayOverload.vue'
-import DayTaskForm from '../components/DayTaskForm.vue'
 import DoneBlock from '../components/DoneBlock.vue'
 import PillCheck from '../components/PillCheck.vue'
-import QuickTags from '../components/QuickTags.vue'
 import TagBar from '../components/TagBar.vue'
 import TaskFilter from '../components/TaskFilter.vue'
 import { useTaskFilter } from '../lib/taskFilter'
@@ -122,12 +117,9 @@ const budgetPeriod = computed((): { range: { from: string; to: string } | 'nodat
 })
 const budget = computed(() => app.showBudget ? budgetSum(fTasks.value, fRecurrences.value, app.today, budgetPeriod.value.range) : null)
 const hasBudget = computed(() => !!budget.value && (budget.value.count > 0 || budget.value.overdue > 0))
-const text = ref('')
-const estimate = ref<number | null>(null)
 const showHabitForm = ref(false)
 const isSunday = computed(() => new Date().getDay() === 0)
 const reviewDone = computed(() => !!app.currentReview?.completed_at)
-const showRecForm = ref(false)
 
 const planned = computed(() => fTasks.value.filter(t => t.status !== 'inbox'))
 /** Невыполненные: выполненные уезжают в блок «Выполнено» внизу */
@@ -279,16 +271,8 @@ async function toggleM() {
 async function confirmStart() { if (await app.markCycleStart(app.today)) askStart.value = false }
 
 /** Форма повтора открывается с тем же, что выбрано в отборе */
-const recurrenceDefaults = () => { const f = newTaskFields(); return { sphereId: f.sphere_id ?? undefined, projectId: f.project_id ?? undefined, tags: f.tags } }
-const complexity = ref<number | null>(null)
-async function add() {
-  const title = text.value.trim()
-  if (!title) return
-  const est = estimate.value, level = complexity.value
-  text.value = ''; estimate.value = null; complexity.value = null
-  const due = mode.value === 'nodate' ? null : selDay.value
-  await app.addTask({ title, status: due ? 'planned' : 'inbox', due_date: due, estimate_minutes: est, complexity: level, ...newTaskFields() })
-}
+// что подставить в новую задачу по кнопке «+»
+useAddContext(() => ({ ...newTaskFields(), ...(mode.value === 'nodate' ? {} : { date: mode.value === 'month' ? monthSel.value : selDay.value }) }))
 </script>
 
 <template>
@@ -427,20 +411,8 @@ async function add() {
       <span class="text-mute">Бюджет без даты:</span> <span class="font-semibold text-accent">{{ fmtMoney(budget!.total) }}</span>
       <span v-if="budget!.left !== budget!.total" class="text-xs text-mute"> · осталось {{ fmtMoney(budget!.left) }}</span>
     </div>
-    <form class="mb-3 flex flex-wrap items-start gap-2" @submit.prevent="add">
-      <AutoTextarea v-model="text" single-line :maxlength="500" class="!w-auto min-w-[10rem] flex-1" :placeholder="mode === 'nodate' ? 'Новое дело без даты…' : selDay === app.today ? 'Новое дело…' : 'Новое дело на ' + shortDate(selDay) + '…'" @submit="add" />
-      <EstimateInput v-model="estimate" />
-      <ComplexityPicker v-model="complexity" />
-      <button class="btn-soft shrink-0" :disabled="!text.trim()" aria-label="Добавить задачу">+</button>
-      <button type="button" class="btn-ghost shrink-0" title="Повторяющаяся задача" aria-label="Повторяющаяся задача" @click="showRecForm = !showRecForm"><Icon name="repeat" :size="16" /></button>
-      <!-- Отбор по сфере / проекту, за ним 🏷 — одной строкой; если места нет, теги переносятся ниже -->
-      <div class="flex w-full flex-wrap items-start gap-2">
-        <TaskFilter v-model="taskFilter" class="!mb-0 min-w-0" />
-        <QuickTags v-model="text" large class="!w-auto min-w-0 max-w-full" />
-      </div>
-    </form>
+    <TaskFilter v-model="taskFilter" />
     <TagBar v-model="taskFilter.tags" :scope="taskFilter" />
-    <RecurrenceForm v-if="showRecForm" class="mb-3" v-bind="recurrenceDefaults()" @done="showRecForm = false" />
     <div v-if="list.some(t => !isEvening(t))" v-drag-sort-day="onTaskSort" class="card divide-y divide-line" data-test="task-list">
       <div v-for="t in list.filter(x => !isEvening(x))" :key="t.id" :data-id="t.id">
         <TaskRow :task="t" sortable>
@@ -510,7 +482,6 @@ async function add() {
       </div>
       <p v-if="moveMsg" class="mb-1.5 text-xs text-accent" data-test="move-msg">{{ moveMsg }}</p>
       <DayOverload :day="monthSel" />
-      <DayTaskForm :day="monthSel" :new-task-fields="newTaskFields" />
       <div v-if="selTasks.length" v-drag-to-day class="card divide-y divide-line" data-test="month-day-tasks">
         <div v-for="t in selTasks" :key="t.id" :data-task-id="t.id" class="flex items-center">
           <span data-drag-handle class="shrink-0 cursor-grab touch-none select-none py-3 pl-2 text-base leading-none text-mute/70 hover:text-accent" role="button"
@@ -529,7 +500,6 @@ async function add() {
 
   <!-- Сетка часов выбранного дня: сверху задачи без времени -->
   <template v-if="mode === 'grid' && show !== 'habits'">
-    <DayTaskForm :day="selDay" :new-task-fields="newTaskFields" />
     <div v-if="untimedOnDay.some(t => !isEvening(t))" class="mb-3">
       <div class="mb-1 text-xs font-semibold uppercase tracking-wide text-mute">Без времени</div>
       <div v-drag-sort-day="onTaskSort" class="card divide-y divide-line">

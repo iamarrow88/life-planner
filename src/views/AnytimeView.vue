@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { useAddContext } from '../lib/quickAdd'
 import { computed } from 'vue'
 import { useApp } from '../stores/app'
 import type { Task } from '../types'
 import ListHeader from '../components/ListHeader.vue'
-import QuickAdd from '../components/QuickAdd.vue'
 import TaskRow from '../components/TaskRow.vue'
 
 /** «В любое время»: всё, чем можно заняться уже сейчас — дела без даты и сегодняшние (★); по проектам */
@@ -21,12 +21,12 @@ const groups = computed(() => {
   }
   return list
 })
-const add = (title: string) => app.addTask({ title, status: 'planned', due_date: null, anytime: true })
+// что подставить в новую задачу по кнопке «+»
+useAddContext(() => ({ anytime: true }))
 </script>
 
 <template>
   <ListHeader title="В любое время" icon="anytime" />
-  <QuickAdd placeholder="Дело, за которое можно взяться в любой момент…" @add="add" />
 
   <section v-for="g in groups" :key="g.id" class="mb-6">
     <RouterLink v-if="g.id" :to="'/projects/' + g.id" class="mb-2 flex items-center justify-between border-b border-line px-1 pb-1.5 text-base font-bold">

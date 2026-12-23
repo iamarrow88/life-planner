@@ -1,11 +1,11 @@
 <script setup lang="ts">
+import { useAddContext } from '../lib/quickAdd'
 import { computed, ref } from 'vue'
 import { useApp } from '../stores/app'
 import { addDays, shortDate } from '../lib/time'
 import { dayParts, monthTitle } from '../lib/listDates'
 import type { Task } from '../types'
 import ListHeader from '../components/ListHeader.vue'
-import QuickAdd from '../components/QuickAdd.vue'
 import TaskRow from '../components/TaskRow.vue'
 
 /** «Скоро»: задачи с датой после сегодняшнего дня. Ближайшие две недели — по дням, дальше — по месяцам */
@@ -43,16 +43,12 @@ const groups = computed<Group[]>(() => {
   }
   return out
 })
-const add = (title: string) => app.addTask({ title, status: 'planned', due_date: day.value })
+// что подставить в новую задачу по кнопке «+»
+useAddContext(() => ({ date: app.addDays(app.today, 1) }))
 </script>
 
 <template>
   <ListHeader title="Скоро" icon="upcoming" :subtitle="items.length ? 'Задач впереди: ' + items.length : ''" />
-  <QuickAdd placeholder="Новая задача на дату…" @add="add">
-    <label class="chip relative shrink-0 cursor-pointer" title="На какую дату">{{ shortDate(day) }}
-      <input v-model="day" type="date" :min="addDays(app.today, 1)" class="absolute inset-0 cursor-pointer opacity-0" aria-label="Дата задачи" />
-    </label>
-  </QuickAdd>
 
   <section v-for="g in groups" :key="g.key" class="mb-6" :data-test="'upcoming-' + g.key">
     <h2 class="mb-2 flex items-baseline gap-2 px-1"><span class="text-lg font-bold">{{ g.title }}</span><span v-if="g.sub" class="text-sm text-mute">{{ g.sub }}</span></h2>

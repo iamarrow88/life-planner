@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { useAddContext } from '../lib/quickAdd'
 import { computed } from 'vue'
 import { useApp } from '../stores/app'
 import type { Task } from '../types'
 import ListHeader from '../components/ListHeader.vue'
-import QuickAdd from '../components/QuickAdd.vue'
 import TaskRow from '../components/TaskRow.vue'
 
 /** «Когда-нибудь»: задачи без даты, до которых руки дойдут не сейчас. Залежавшиеся — сверху с вопросом «решить?» */
@@ -22,13 +22,13 @@ const groups = computed<Group[]>(() => {
     .map(([id, tasks]) => { const s = id ? app.sphereById(id) : null; return { id, name: s?.name ?? 'Без сферы', color: s?.color ?? null, tasks } })
 })
 const total = computed(() => app.deferred.length)
-const add = (title: string) => app.addTask({ title, status: 'planned', due_date: null })
 const toToday = (id: string) => app.updateTask(id, { due_date: app.today })
+// что подставить в новую задачу по кнопке «+»
+useAddContext(() => ({ someday: true }))
 </script>
 
 <template>
   <ListHeader title="Когда-нибудь" icon="someday" :subtitle="total ? 'Задач без даты: ' + total : ''" />
-  <QuickAdd placeholder="Идея или дело без срока…" @add="add" />
 
   <section v-if="stale.length" class="mb-6" data-test="someday-stale">
     <h2 class="mb-2 px-1"><span class="text-lg font-bold">Пора решить</span> <span class="text-sm text-mute">лежат больше {{ app.staleDays }} дн.</span></h2>

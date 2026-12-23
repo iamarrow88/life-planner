@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { useAddContext } from '../lib/quickAdd'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useApp } from '../stores/app'
 import AutoTextarea from '../components/AutoTextarea.vue'
 import ProgressPie from '../components/ProgressPie.vue'
-import QuickAdd from '../components/QuickAdd.vue'
 import TaskRow from '../components/TaskRow.vue'
 import { vDragSort } from '../lib/dragSort'
 
@@ -24,7 +24,8 @@ function saveNote() {
 }
 // прогресс считается по всем задачам проекта, включая давно выполненные
 onMounted(() => { if (!app.allTasksLoaded) void app.loadAllTasks() })
-const add = (title: string) => app.addTask({ title, status: 'planned', due_date: null, anytime: true, project_id: props.id, sphere_id: project.value?.sphere_id ?? null })
+// что подставить в новую задачу по кнопке «+»
+useAddContext(() => ({ anytime: true, project_id: props.id, sphere_id: project.value?.sphere_id ?? null }))
 </script>
 
 <template>
@@ -40,7 +41,6 @@ const add = (title: string) => app.addTask({ title, status: 'planned', due_date:
       </RouterLink>
       <AutoTextarea v-if="app.anytimeReady" v-model="note" class="mt-2 !border-0 !bg-transparent !px-0 !ring-0" :min-rows="1" placeholder="Заметки проекта" data-test="project-note" @focusout="saveNote" />
     </header>
-    <QuickAdd placeholder="Новая задача в проекте…" @add="add" />
     <div v-if="open.length" v-drag-sort="(ids: string[]) => app.reorderTasks(ids)" class="card divide-y divide-line">
       <TaskRow v-for="t in open" :key="t.id" :data-id="t.id" :task="t" sortable />
     </div>

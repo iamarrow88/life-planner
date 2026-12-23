@@ -42,6 +42,7 @@ const mainEl = ref<HTMLElement | null>(null)
 /** «Назад» в шапке на телефоне: на предыдущий экран, а если его нет (открыли по ссылке) — на главный список */
 const goBack = () => (window.history.state?.back ? router.back() : void router.push('/'))
 async function logout() { await app.signOut(); router.push('/login') }
+const hasFab = computed(() => ['/today', '/inbox', '/upcoming', '/anytime', '/someday'].includes(route.path) || route.path.startsWith('/projects/'))
 </script>
 
 <template>
@@ -88,8 +89,10 @@ async function logout() { await app.signOut(); router.push('/login') }
       </div>
     </main>
 
+    <!-- «+» на списках задач (на главном экране он в нижней панели, на компьютере — в боковом меню) -->
+    <button v-if="hasFab" type="button" class="fixed bottom-[calc(env(safe-area-inset-bottom)+1.25rem)] right-5 z-20 grid h-14 w-14 place-items-center rounded-full bg-brand text-3xl leading-none text-white shadow-[0_6px_20px_rgba(124,92,230,0.45)] transition active:scale-95 md:hidden" aria-label="Новая задача" data-test="list-fab" @click="quickAddOpen = true">+</button>
     <PostponeSheet />
-    <p v-if="app.notice" role="status" class="fixed inset-x-4 bottom-20 z-40 mx-auto max-w-sm rounded-xl bg-ink px-4 py-2.5 text-center text-sm text-white shadow-lg md:bottom-6" data-test="notice">{{ app.notice }}</p>
+    <p v-if="app.notice" role="status" class="fixed inset-x-4 bottom-20 z-40 mx-auto max-w-sm rounded-xl bg-ink px-4 py-2.5 text-center text-sm text-bg shadow-lg md:bottom-6" data-test="notice">{{ app.notice }}</p>
     <TaskSearch />
     <TaskDetail />
     <HabitDetail />
