@@ -18,7 +18,7 @@ import { useSwipe } from '../lib/swipe'
 // затраченное время правится в карточке задачи (⏱ Время), отдельной кнопки в строке нет
 /** noTimer — без кнопки таймера (например, в планировании недели, где важнее название) */
 /** wrapTitle — название переносится, а не обрезается; dense — для узкого блока сетки дня: кружок над названием, под ним только время, без кнопок */
-const props = defineProps<{ task: Task; sortable?: boolean; noTimer?: boolean; wrapTitle?: boolean; dense?: boolean }>()
+const props = defineProps<{ task: Task; sortable?: boolean; noTimer?: boolean; wrapTitle?: boolean; dense?: boolean; indent?: boolean }>()
 const app = useApp()
 const sphere = computed(() => app.sphereById(props.task.sphere_id))
 const isRunning = computed(() => app.running?.task_id === props.task.id)
@@ -68,6 +68,8 @@ const swipe = useSwipe({
   </div>
   <div class="relative flex touch-pan-y" :style="swipe.dx.value ? { transform: `translateX(${swipe.dx.value}px)`, background: 'rgb(var(--card))' } : undefined" :class="dense ? 'flex-col items-start gap-1 px-1.5 py-1.5' : 'items-center gap-3.5 px-4 py-3'">
     <span v-if="sortable && app.orderReady" data-drag-handle class="-ml-1 -mr-1.5 shrink-0 cursor-grab touch-none select-none px-1 text-base leading-none text-mute/70 hover:text-accent" role="button" aria-label="Перетащить задачу" title="Перетащи, чтобы изменить порядок">⋮⋮</span>
+    <!-- indent — пустое место вместо ручки, чтобы строки без неё стояли ровно с остальными -->
+    <span v-else-if="indent && app.orderReady" class="invisible -ml-1 -mr-1.5 shrink-0 px-1 text-base leading-none" aria-hidden="true">⋮⋮</span>
     <button class="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full border-[1.5px] transition"
       :class="done ? 'check-done border-transparent bg-brand text-white' : 'border-mute/40 hover:border-accent'"
       :aria-label="done ? 'Вернуть в работу' : 'Выполнено'" @click="app.toggleDone(task)">
